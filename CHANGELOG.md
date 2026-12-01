@@ -2,6 +2,13 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.2.1](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.0...v0.2.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** align vitest 5.1.2 with @vitest/coverage-v8 for Dependabot ([#127](https://github.com/osloer-industries/homeexchange-mcp/issues/127)) ([ccb36c9](https://github.com/osloer-industries/homeexchange-mcp/commit/ccb36c953229ee515b1582e7789818b72c974ee6))
+
 ## [0.2.0](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.1.7...v0.2.0) (2026-11-24)
 
 
