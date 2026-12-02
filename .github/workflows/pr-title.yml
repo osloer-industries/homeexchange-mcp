@@ -2,13 +2,17 @@ name: Pull request title
 
 on:
   pull_request:
-    types: [opened, reopened, edited, synchronize]
+    types: [opened, reopened, edited]
+
+concurrency:
+  group: pr-title-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   semantic-title:
-    uses: osloer-industries/.github/.github/workflows/semantic-pull-request.yml@a8a5a86a440228a743f0d2be6c683643e5ace478 # v0.1.8
+    uses: osloer-industries/.github/.github/workflows/semantic-pull-request.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
     permissions:
       pull-requests: read
