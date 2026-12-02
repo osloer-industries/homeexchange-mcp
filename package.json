@@ -1,6 +1,6 @@
 {
   "name": "homeexchange-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "main": "dist/index.js",
   "engines": {
     "node": ">=24 <25"
@@ -37,16 +37,16 @@
   "devDependencies": {
     "@osloer-industries/markdown-link-check": "github:osloer-industries/markdown-link-check#v4.0.0-osloer.1",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "jscpd": "5.4.3",
-    "knip": "6.45.1",
+    "knip": "6.48.0",
     "lefthook": "2.2.2",
     "markdownlint-cli2": "0.24.2",
-    "oxlint": "1.93.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxlint": "1.94.0",
+    "oxlint-tsgolint": "7.0.2008",
     "ts-node": "10.9.2",
     "typescript": "7.0.2",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
