@@ -2,6 +2,13 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.2.2](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.1...v0.2.2) (2026-12-03)
+
+
+### Documentation
+
+* **agents:** add TypeScript-first rule ([#135](https://github.com/osloer-industries/homeexchange-mcp/issues/135)) ([b0d25aa](https://github.com/osloer-industries/homeexchange-mcp/commit/b0d25aa4d4f0b908170bf22c57122d018fbae92b))
+
 ## [0.2.1](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.0...v0.2.1) (2026-11-30)
 
 
