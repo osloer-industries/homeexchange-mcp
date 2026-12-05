@@ -8,7 +8,7 @@
   "packageManager": "npm@10.9.8",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "record": "ts-node src/record.ts",
+    "record": "npm run build && node dist/record.js",
     "check": "npm run lint && npm run lint:suppressions && npm run check:no-claude-md && npm run lint:sonarjs && npm run lint:dup && npm run lint:md && npm run lint:md-links && npm run typecheck && npm run test:coverage && npm run build && npm run lint:knip",
     "check:fast": "npm run lint && npm run lint:suppressions && npm run typecheck && npm run lint:sonarjs && npm test",
     "check:no-claude-md": "node scripts/check-no-claude-md.mts",
@@ -24,9 +24,9 @@
     "test:coverage": "vitest run --coverage",
     "coverage:sonar": "node scripts/run-sonar-coverage.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.scripts.json && npm run typecheck --prefix packages/eslint-sonarjs",
-    "analyze": "ts-node src/analyze.ts",
-    "login": "ts-node src/login.ts",
-    "mcp": "ts-node src/mcp.ts",
+    "analyze": "npm run build && node dist/analyze.js",
+    "login": "npm run build && node dist/login.js",
+    "mcp": "npm run build && node dist/mcp.js",
     "mcp:local": "npm run build && node dist/mcp.js",
     "test:mcp": "npm run build && node scripts/test-mcp.mjs"
   },
@@ -44,7 +44,6 @@
     "markdownlint-cli2": "0.24.2",
     "oxlint": "1.94.0",
     "oxlint-tsgolint": "7.0.2008",
-    "ts-node": "10.9.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
