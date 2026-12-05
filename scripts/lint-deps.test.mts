@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const { depcruiseConfigFileName, evaluateDepcruiseGate, runLintDepsCli } = await import("./lint-deps.mts");
+import { depcruiseConfigFileName, evaluateDepcruiseGate, runLintDepsCli } from "./lint-deps.mjs";
 
 const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
