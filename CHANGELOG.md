@@ -2,6 +2,13 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.2.3](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.2...v0.2.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** resolve minimatch GHSA-3924-r96c-gp9w in eslint-sonarjs ([#138](https://github.com/osloer-industries/homeexchange-mcp/issues/138)) ([504961f](https://github.com/osloer-industries/homeexchange-mcp/commit/504961f3225dec1d24ddb95beddb95dddeaee30f))
+
 ## [0.2.2](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.1...v0.2.2) (2026-12-03)
 
 
