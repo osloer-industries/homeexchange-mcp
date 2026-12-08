@@ -2,6 +2,13 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.2.4](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.3...v0.2.4) (2026-12-08)
+
+
+### Bug Fixes
+
+* run CLI scripts from compiled output instead of ts-node ([#133](https://github.com/osloer-industries/homeexchange-mcp/issues/133)) ([d55bfe8](https://github.com/osloer-industries/homeexchange-mcp/commit/d55bfe81012f1e7bb0c07b5c87027f83fe92fc26))
+
 ## [0.2.3](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.2...v0.2.3) (2026-12-05)
 
 
