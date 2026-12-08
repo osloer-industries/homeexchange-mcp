@@ -1,6 +1,6 @@
 {
   "name": "homeexchange-mcp",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "main": "dist/index.js",
   "engines": {
     "node": ">=24 <25"
@@ -39,17 +39,17 @@
     "@types/node": "24.19.2",
     "@vitest/coverage-v8": "5.1.2",
     "jscpd": "5.4.3",
-    "knip": "6.48.0",
-    "lefthook": "2.2.2",
+    "knip": "6.49.0",
+    "lefthook": "2.2.4",
     "markdownlint-cli2": "0.24.2",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "playwright": "1.63.0",
+    "playwright": "1.65.1",
     "zod": "4.6.7"
   },
   "overrides": {
