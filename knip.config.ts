@@ -5,7 +5,8 @@ const config: KnipConfig = {
   workspaces: {
     ".": {
       entry: [
-        "src/mcp.ts",
+        // CLI entrypoints; npm scripts run their compiled dist/*.js output.
+        "src/{analyze,login,mcp,record}.ts",
         "scripts/**/*.{mjs,mts}",
       ],
       project: ["src/**/*.ts", "scripts/**/*.{ts,mjs,mts}", "test-support/**/*.ts"],
