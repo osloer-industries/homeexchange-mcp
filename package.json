@@ -39,7 +39,7 @@
   "description": "Unofficial local MCP server for HomeExchange",
   "devDependencies": {
     "@osloer-industries/markdown-link-check": "github:osloer-industries/markdown-link-check#v4.0.0-osloer.1",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "dependency-cruiser": "18.9.0",
     "jscpd": "5.4.3",
