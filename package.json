@@ -44,7 +44,7 @@
     "markdownlint-cli2": "0.24.2",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
-    "typescript": "7.0.2",
+    "typescript": "7.1.0-beta",
     "vitest": "5.1.2"
   },
   "dependencies": {
