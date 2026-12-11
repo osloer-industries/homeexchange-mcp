@@ -89,7 +89,9 @@ These rules apply to every agent (Cursor, Grok Bot, any other) working in this r
   ignores, `--legacy-peer-deps`, or `--force`.
 - SonarCloud issues are resolved only by fixing code, never by marking them false
   positive or won't-fix.
-- Scripts are TypeScript on Node 24, never Python.
+- TypeScript first: write all code, scripts, and tooling in TypeScript (on Node 24). Use another
+  language only when absolutely necessary for performance or because a required library exists only
+  there, and justify the exception in the PR. Never Python for repo scripts.
 - `AGENTS.md` is the only agent instruction file; never add `CLAUDE.md` or
   tool-specific rule files.
 

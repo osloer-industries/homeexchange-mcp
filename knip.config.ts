@@ -1,13 +1,15 @@
 import type { KnipConfig } from "knip";
 
 const config: KnipConfig = {
+  "dependency-cruiser": true,
   workspaces: {
     ".": {
       entry: [
-        "src/mcp.ts",
+        // CLI entrypoints; npm scripts run their compiled dist/*.js output.
+        "src/{analyze,login,mcp,record}.ts",
         "scripts/**/*.{mjs,mts}",
       ],
-      project: ["src/**/*.ts", "scripts/**/*.{ts,mjs}"],
+      project: ["src/**/*.ts", "scripts/**/*.{ts,mjs,mts}", "test-support/**/*.ts"],
     },
     "packages/eslint-sonarjs": {
       entry: ["eslint.config.mjs", "**/*.test.mjs"],
