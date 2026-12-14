@@ -43,6 +43,9 @@ jobs:
   sonar-analyze:
     if: github.event_name != 'merge_group'
     uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
+    permissions:
+      contents: read
+      pull-requests: read
     with:
       coverage-npm-script: coverage:sonar
       timeout-minutes: 20
