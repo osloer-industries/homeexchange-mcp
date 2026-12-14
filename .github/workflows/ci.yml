@@ -1,9 +1,10 @@
+# Tooling rationale: ADR 0009 (docs/adr/0009-tooling-and-quality-gate-stack.md) — see template
 name: CI
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
@@ -19,19 +20,21 @@ concurrency:
 
 jobs:
   workflow-security:
-    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     permissions:
       contents: read
       actions: read
 
   quality:
-    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
-      check-npm-script: check
+      check-npm-script: precommit
+      fetch-depth: 0
+      pr-pre-check-script: scripts/check-guardrail-changes.ts
       npm-prefixes-json: '["packages/eslint-sonarjs"]'
 
   codeql:
-    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     permissions:
       contents: read
       actions: read
@@ -39,10 +42,7 @@ jobs:
 
   sonar-analyze:
     if: github.event_name != 'merge_group'
-    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
-    permissions:
-      contents: read
-      pull-requests: read
+    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
       coverage-npm-script: coverage:sonar
       timeout-minutes: 20
@@ -52,12 +52,26 @@ jobs:
   sonar-zero-open-issues:
     if: github.event_name == 'pull_request'
     needs: sonar-analyze
-    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
       project-key: osloer-industries_homeexchange-mcp
       ce-task-id: ${{ needs.sonar-analyze.outputs.ce-task-id }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  consuming-org-reusables-doc:
+    name: Org reusable doc sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .nvmrc }
+      - name: Verify consuming-org-reusables doc has no pin drift
+        run: node scripts/check-consuming-org-reusables-doc.ts
 
   ci-passed:
     name: ci-passed
@@ -67,7 +81,8 @@ jobs:
       - codeql
       - sonar-analyze
       - sonar-zero-open-issues
+      - consuming-org-reusables-doc
     if: always()
-    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
       needs-json: ${{ toJSON(needs) }}

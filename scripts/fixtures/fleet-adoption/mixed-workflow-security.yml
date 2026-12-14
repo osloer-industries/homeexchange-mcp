@@ -1,0 +1,3 @@
+jobs:
+  scan:
+    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v0.1.6

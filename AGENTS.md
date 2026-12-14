@@ -132,7 +132,7 @@ Dependabot `ci(deps)` / `osloer-reusables`).
 
 | Workflow | Purpose |
 | --- | --- |
-| `CI` | Org reusables: workflow-security, Quality (`node-npm-quality`), CodeQL, Sonar **Analyze** + PR-only zero-open-issues, and aggregate **`ci-passed`** |
+| `CI` | Org reusables: workflow-security, Quality (`precommit`), org-reusable doc sync, CodeQL, Sonar **Analyze** + PR-only zero-open-issues, and aggregate **`ci-passed`** |
 | `Dependency review` | Org reusable; high-severity dependency changes on pull requests |
 | `Pull request title` | Org reusable semantic PR title |
 | `Release` | Org reusable Release Please (`RELEASE_TOKEN`) |

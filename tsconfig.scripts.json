@@ -6,17 +6,22 @@
     "moduleResolution": "NodeNext",
     "rootDir": "scripts",
     "strict": true,
-    "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "allowJs": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["scripts/**/*.mts", "scripts/**/*.test.mts"],
-  "exclude": []
+  "include": ["scripts/**/*.mts", "scripts/**/*.test.mts", "scripts/**/*.mjs.d.ts"],
+  "exclude": ["scripts/**/*.ts", "scripts/**/*.test.ts"]
 }

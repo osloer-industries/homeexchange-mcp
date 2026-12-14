@@ -1,7 +1,7 @@
-import { buildSonarjsTypeScriptFlatRules } from "./sonarjs-rules.mjs";
+import { buildSonarjsFlatRules } from "./sonarjs-rules.mjs";
 
 export function listEnabledSonarjsRules() {
-  return Object.keys(buildSonarjsTypeScriptFlatRules()).toSorted((a, b) => a.localeCompare(b));
+  return Object.keys(buildSonarjsFlatRules()).toSorted((a, b) => a.localeCompare(b));
 }
 
 const isMain = process.argv[1] !== undefined && import.meta.url.endsWith(process.argv[1].replaceAll("\\", "/"));
