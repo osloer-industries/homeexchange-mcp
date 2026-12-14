@@ -19,19 +19,19 @@ concurrency:
 
 jobs:
   workflow-security:
-    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     permissions:
       contents: read
       actions: read
 
   quality:
-    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
       check-npm-script: check
       npm-prefixes-json: '["packages/eslint-sonarjs"]'
 
   codeql:
-    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     permissions:
       contents: read
       actions: read
@@ -39,7 +39,7 @@ jobs:
 
   sonar-analyze:
     if: github.event_name != 'merge_group'
-    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     permissions:
       contents: read
       pull-requests: read
@@ -52,7 +52,7 @@ jobs:
   sonar-zero-open-issues:
     if: github.event_name == 'pull_request'
     needs: sonar-analyze
-    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
       project-key: osloer-industries_homeexchange-mcp
       ce-task-id: ${{ needs.sonar-analyze.outputs.ce-task-id }}
@@ -68,6 +68,6 @@ jobs:
       - sonar-analyze
       - sonar-zero-open-issues
     if: always()
-    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@8fc4cbb025b3f92b6da790d2ac5231824b60641f # v0.1.13
+    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
       needs-json: ${{ toJSON(needs) }}
