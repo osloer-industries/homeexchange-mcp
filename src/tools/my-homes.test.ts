@@ -42,7 +42,9 @@ describe('normalizeMyHomesResponse', () => {
         {
           id: '9010001',
           title: 'Central Paris home',
-          address: '10 Rue de la Paix',
+          address: '10 Rue de la Paix, Paris, France',
+          city: 'Paris',
+          bedrooms: 2,
           country: 'FR',
           status: { code: 5, label: 'published' },
           calendar_status: { code: 1, label: 'configured' },
@@ -51,6 +53,8 @@ describe('normalizeMyHomesResponse', () => {
         },
         {
           id: '9010002',
+          city: 'Bristol',
+          bedrooms: 1,
           status: { code: -5, label: 'incomplete' },
           calendar_status: { code: 0, label: 'not_configured' },
         },
@@ -86,5 +90,43 @@ describe('normalizeMyHomesResponse', () => {
 describe('compactHomeListing', () => {
   it('maps unknown status codes to unknown labels', () => {
     expect(compactHomeListing({ id: 9, status: 99 }).status).toEqual({ code: 99, label: 'unknown' });
+  });
+
+  it('resolves city from detail, location, translated_admins, then comma-separated address', () => {
+    const multiPartAddress = '1 Main St, Fallback City, ZZ';
+    const adminCity = 'Admin City';
+    expect(compactHomeListing({
+      id: 1,
+      address: multiPartAddress,
+      detail: { city: 'Detail City' },
+      translated_admins: { admin3: adminCity },
+    }).city).toBe('Detail City');
+
+    expect(compactHomeListing({
+      id: 2,
+      address: multiPartAddress,
+      location: { city: 'Location City' },
+      translated_admins: { admin3: adminCity },
+    }).city).toBe('Location City');
+
+    expect(compactHomeListing({
+      id: 3,
+      address: multiPartAddress,
+      translated_admins: { admin3: adminCity },
+    }).city).toBe(adminCity);
+
+    expect(compactHomeListing({
+      id: 4,
+      address: multiPartAddress,
+    }).city).toBe('Fallback City');
+
+    expect(compactHomeListing({
+      id: 5,
+      address: 'Single line street only',
+    }).city).toBeNull();
+  });
+
+  it('reads bedrooms from detail when top-level bedrooms are absent', () => {
+    expect(compactHomeListing({ id: 6, detail: { bedroom_nb: 3 } }).bedrooms).toBe(3);
   });
 });

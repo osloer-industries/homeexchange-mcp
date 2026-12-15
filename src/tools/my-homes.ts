@@ -41,7 +41,68 @@ function readString(record: HomeRecord, key: string): string | null {
 
 function readNumber(record: HomeRecord, key: string): number | null {
   const value = record[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+function readNumberFromKeys(record: HomeRecord | undefined, keys: readonly string[]): number | null {
+  if (!record) {
+    return null;
+  }
+  for (const key of keys) {
+    const value = readNumber(record, key);
+    if (value !== null) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function readStringFromKeys(record: HomeRecord | undefined, keys: readonly string[]): string | null {
+  if (!record) {
+    return null;
+  }
+  for (const key of keys) {
+    const value = readString(record, key);
+    if (value !== null) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function cityFromCommaSeparatedAddress(address: string | null): string | null {
+  if (!address) {
+    return null;
+  }
+  const parts = address.split(',').map((part) => part.trim()).filter((part) => part.length > 0);
+  if (parts.length < 2) {
+    return null;
+  }
+  return parts.at(-2) ?? null;
+}
+
+function homeCity(raw: HomeRecord, detail?: HomeRecord, location?: HomeRecord): string | null {
+  const translatedAdmins = nestedRecord(raw, 'translated_admins');
+  return (
+    readString(raw, 'city')
+    ?? readStringFromKeys(detail, ['city', 'locality', 'town'])
+    ?? readStringFromKeys(location, ['city', 'locality', 'town', 'admin3'])
+  ) ?? readStringFromKeys(translatedAdmins, ['admin3', 'city', 'locality'])
+    ?? cityFromCommaSeparatedAddress(readString(raw, 'address'));
+}
+
+function homeBedrooms(raw: HomeRecord, detail?: HomeRecord): number | null {
+  return readNumberFromKeys(raw, ['bedrooms', 'bedroom_nb', 'bedrooms_nb'])
+    ?? readNumberFromKeys(detail, ['bedroom_nb', 'bedrooms_nb', 'bedrooms']);
 }
 
 function nestedRecord(record: HomeRecord, key: string): HomeRecord | undefined {
@@ -100,10 +161,10 @@ export function compactHomeListing(raw: HomeRecord): CompactHomeListing {
     id,
     title,
     address,
-    city: readString(raw, 'city'),
+    city: homeCity(raw, detail, location),
     country,
     capacity: readNumber(raw, 'capacity'),
-    bedrooms: readNumber(raw, 'bedrooms'),
+    bedrooms: homeBedrooms(raw, detail),
     guestpoints_per_night: guestpointsPerNight(raw),
     status: describeHomeStatus(raw['status']),
     calendar_status: describeCalendarStatus(raw['calendar_status']),
