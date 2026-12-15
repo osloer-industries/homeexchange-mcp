@@ -51,7 +51,7 @@ export function defaultRecordSessionPath(): string {
 
 let legacyAdapterMigrationAttempted = false;
 
-export function migrateLegacyDistAdaptersSessionIfNeeded(): boolean {
+function migrateLegacyDistAdaptersSessionIfNeeded(): boolean {
   if (legacyAdapterMigrationAttempted) return false;
   legacyAdapterMigrationAttempted = true;
   if (process.env['HOMEEXCHANGE_SESSION_PATH']) return false;
