@@ -71,6 +71,10 @@ describe('normalizeMyHomesResponse', () => {
       homes: [],
       warnings: expect.arrayContaining([expect.stringContaining('empty /v1/homes/me')]),
     });
+    expect(normalizeMyHomesResponse({}, false)).toMatchObject({
+      homes: [],
+      warnings: expect.arrayContaining([expect.stringContaining('without a usable homes array')]),
+    });
   });
 
   it('preserves the raw payload when verbose is true', () => {

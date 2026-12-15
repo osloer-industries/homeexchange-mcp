@@ -100,7 +100,7 @@ export function compactHomeListing(raw: HomeRecord): CompactHomeListing {
     id,
     title,
     address,
-    city: readString(raw, 'city') ?? address,
+    city: readString(raw, 'city') ?? (location ? readString(location, 'city') : null),
     country,
     capacity: readNumber(raw, 'capacity'),
     bedrooms: readNumber(raw, 'bedrooms'),
@@ -121,6 +121,41 @@ function normalizationMeta(warnings: string[] = []): Record<string, unknown> {
   };
 }
 
+function collectNormalizationWarnings(
+  payload: unknown,
+  strictSuccess: boolean,
+  homes: HomeRecord[],
+): string[] {
+  const warnings: string[] = [];
+  if (strictSuccess) {
+    if (
+      homes.length === 0
+      && isRecord(payload)
+      && !Array.isArray(payload)
+      && !Array.isArray(payload['homes'])
+    ) {
+      warnings.push(
+        'Received /v1/homes/me as an object without a usable homes array.',
+      );
+    }
+    return warnings;
+  }
+  if (homes.length > 0) {
+    warnings.push(
+      'Some fields from /v1/homes/me did not match the expected schema; compact listings were built from the raw objects.',
+    );
+    return warnings;
+  }
+  if (payload === null || payload === undefined) {
+    warnings.push('Received an empty /v1/homes/me response.');
+    return warnings;
+  }
+  warnings.push(
+    'Could not normalize /v1/homes/me: expected a top-level array of homes or an object with a homes array.',
+  );
+  return warnings;
+}
+
 export function normalizeMyHomesResponse(payload: unknown, verbose: boolean): unknown {
   if (verbose) {
     return payload;
@@ -134,20 +169,7 @@ export function normalizeMyHomesResponse(payload: unknown, verbose: boolean): un
     homes = homesFromPayload(payload);
   }
 
-  const warnings: string[] = [];
-  if (!strict.success) {
-    if (homes.length > 0) {
-      warnings.push(
-        'Some fields from /v1/homes/me did not match the expected schema; compact listings were built from the raw objects.',
-      );
-    } else if (payload === null || payload === undefined) {
-      warnings.push('Received an empty /v1/homes/me response.');
-    } else {
-      warnings.push(
-        'Could not normalize /v1/homes/me: expected a top-level array of homes or an object with a homes array.',
-      );
-    }
-  }
+  const warnings = collectNormalizationWarnings(payload, strict.success, homes);
 
   if (homes.length === 0 && Array.isArray(payload) && payload.length > 0) {
     warnings.push('No home objects could be read from the /v1/homes/me array.');
