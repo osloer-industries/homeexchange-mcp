@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { getUserId, login } from './login';
+import { createMockPlaywrightBrowser } from '../test-support/mock-playwright-browser';
 import { sessionPathIn, withTempDirectory } from '../test-support/session-directory';
 
 describe('getUserId', () => {
@@ -33,12 +34,9 @@ describe('login', () => {
       ]),
       newPage: vi.fn<() => Promise<typeof page>>().mockResolvedValue(page),
     };
-    const browser = {
-      close,
-      isConnected: () => true,
-      newContext: vi.fn<() => Promise<typeof context>>().mockResolvedValue(context),
-      on: (_event: 'disconnected', listener: () => void) => { disconnected = listener; },
-    };
+    const browser = createMockPlaywrightBrowser(context, close, (listener) => {
+      disconnected = listener;
+    });
     const log = vi.fn<(message: string) => void>();
 
     await withTempDirectory('homeexchange-login-', async (directory) => {

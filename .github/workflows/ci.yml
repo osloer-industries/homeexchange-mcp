@@ -28,7 +28,7 @@ jobs:
   quality:
     uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
     with:
-      check-npm-script: precommit
+      check-npm-script: check
       fetch-depth: 0
       pr-pre-check-script: scripts/check-guardrail-changes.ts
       npm-prefixes-json: '["packages/eslint-sonarjs"]'

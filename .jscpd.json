@@ -30,5 +30,5 @@
   "reporters": [
     "console"
   ],
-  "threshold": 3
+  "threshold": 0
 }
