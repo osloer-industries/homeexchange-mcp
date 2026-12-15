@@ -100,7 +100,7 @@ export function compactHomeListing(raw: HomeRecord): CompactHomeListing {
     id,
     title,
     address,
-    city: readString(raw, 'city') ?? (location ? readString(location, 'city') : null),
+    city: readString(raw, 'city'),
     country,
     capacity: readNumber(raw, 'capacity'),
     bedrooms: readNumber(raw, 'bedrooms'),
