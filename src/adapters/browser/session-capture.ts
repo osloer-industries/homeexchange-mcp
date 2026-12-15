@@ -115,7 +115,7 @@ async function waitForStorageImport(
   readState: () => { token: string | null; userId: string | null; cookieCount: number },
 ): Promise<void> {
   const finishAt = Date.now() + 60_000;
-  await new Promise<void>((resolve) => {
+  await new Promise<void>((resolve, reject) => {
     const timer = setInterval(() => {
       void (async () => {
         await refreshCookies();
@@ -128,8 +128,12 @@ async function waitForStorageImport(
         }
         if (Date.now() >= finishAt) {
           clearInterval(timer);
-          await save();
-          resolve();
+          reject(
+            new Error(
+              'Storage state import timed out without an authenticated HomeExchange session. '
+              + 'The existing session file was not modified.',
+            ),
+          );
         }
       })();
     }, 500);

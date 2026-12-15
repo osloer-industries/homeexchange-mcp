@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   api,
   invalidateSessionCache,
+  InvalidSessionError,
   SessionExpiredError,
   UpstreamBlockedError,
   UpstreamHttpError,
@@ -23,12 +24,14 @@ const mockSession = {
   userId: '123',
 };
 
+const readSessionFileMock = vi.fn<(sessionPath: string) => typeof mockSession>(() => mockSession);
+
 vi.mock('./session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./session')>();
   return {
     ...actual,
-    resolveSessionPath: () => '/mock/homeexchange/session.json',
-    readSessionFile: () => mockSession,
+    resolveSessionPath: () => MOCK_SESSION_PATH,
+    readSessionFile: (...args: [string]) => readSessionFileMock(...args),
     subscribeSessionFileUpdates: () => () => undefined,
   };
 });
@@ -36,6 +39,7 @@ vi.mock('./session', async (importOriginal) => {
 vi.stubGlobal('fetch', fetchMock);
 
 const USERS_ME_PATH = '/v1/users/123';
+const MOCK_SESSION_PATH = '/mock/homeexchange/session.json';
 
 function responseStatusText(status: number): string {
   if (status === 500) return 'Internal Server Error';
@@ -77,6 +81,8 @@ describe('endpointTemplateFromUrl', () => {
 describe('api client', () => {
   beforeEach(() => {
     invalidateSessionCache();
+    readSessionFileMock.mockReset();
+    readSessionFileMock.mockImplementation(() => mockSession);
     fetchMock.mockReset();
     fetchMock.mockImplementation(() => Promise.resolve(response(JSON.stringify({ ok: true }))));
     delete process.env['HOMEEXCHANGE_MIN_INTERVAL_MS'];
@@ -134,7 +140,7 @@ describe('api client', () => {
     expect(error).toBeInstanceOf(SessionExpiredError);
     expect(error).toMatchObject({
       name: 'SessionExpiredError',
-      sessionPath: '/mock/homeexchange/session.json',
+      sessionPath: MOCK_SESSION_PATH,
     });
     expect(String(error)).not.toContain('private response');
   });
@@ -208,5 +214,46 @@ describe('api client', () => {
     fetchMock.mockResolvedValueOnce(response(null, 204));
 
     await expect(api.del('/v1/messages/123')).resolves.toEqual({});
+  });
+
+  it('surfaces invalid session errors instead of UpstreamNetworkError', async () => {
+    readSessionFileMock.mockImplementation(() => {
+      throw new InvalidSessionError(MOCK_SESSION_PATH, 'schema validation failed');
+    });
+
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(InvalidSessionError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('maps response body read failures to UpstreamNetworkError', async () => {
+    const brokenResponse = response(JSON.stringify({ ok: true }));
+    vi.spyOn(brokenResponse, 'text').mockRejectedValue(
+      Object.assign(new Error('aborted'), { code: 'ECONNRESET' }),
+    );
+    fetchMock.mockResolvedValueOnce(brokenResponse);
+
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(UpstreamNetworkError);
+    expect(String(error)).toContain('reading the response body');
+  });
+
+  it('serializes concurrent requests when HOMEEXCHANGE_MIN_INTERVAL_MS is set', async () => {
+    process.env['HOMEEXCHANGE_MIN_INTERVAL_MS'] = '40';
+    let inFlight = 0;
+    let maxInFlight = 0;
+    fetchMock.mockImplementation(() => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise<Response>((resolve) => {
+        setTimeout(() => {
+          inFlight -= 1;
+          resolve(response(JSON.stringify({ ok: true })));
+        }, 5);
+      });
+    });
+
+    await Promise.all([api.get(USERS_ME_PATH), api.get(USERS_ME_PATH)]);
+    expect(maxInFlight).toBe(1);
   });
 });

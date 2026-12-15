@@ -3,6 +3,7 @@ import {
   clientErrorMessage,
   endpointTemplateFromUrl,
   looksLikeHtmlBody,
+  InvalidSessionError,
   UpstreamBlockedError,
   UpstreamHttpError,
   UpstreamNetworkError,
@@ -29,6 +30,7 @@ export interface HomeExchangeClient {
     headers?: Record<string, string>,
   ): Promise<unknown>;
   bffPatch(endpoint: string, body?: unknown, params?: Record<string, string>): Promise<unknown>;
+  bffDel(endpoint: string, params?: Record<string, string>): Promise<unknown>;
   del(endpoint: string, params?: Record<string, string>): Promise<unknown>;
   get(endpoint: string, params?: Record<string, string>): Promise<unknown>;
   post(endpoint: string, body: unknown, params?: Record<string, string>): Promise<unknown>;
@@ -70,10 +72,11 @@ function loadSession(): Session {
   ) {
     return cachedSession;
   }
+  const loadedSession = readSessionFile(resolved);
   cachedSessionPath = resolved;
   cachedMtimeMs = mtimeMs;
-  cachedSession = readSessionFile(resolved);
-  return cachedSession;
+  cachedSession = loadedSession;
+  return loadedSession;
 }
 
 /** Clears in-memory session cache (tests and after login). */
@@ -135,17 +138,25 @@ function minIntervalMs(): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
-let lastRequestFinishedAt = 0;
+let paceQueue: Promise<void> = Promise.resolve();
+let nextPaceSlotAt = 0;
 
 async function pace(): Promise<void> {
   const gap = minIntervalMs();
   if (gap <= 0) return;
-  const elapsed = Date.now() - lastRequestFinishedAt;
-  if (elapsed < gap) {
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, gap - elapsed);
-    });
-  }
+  const turn = paceQueue.then(async () => {
+    const now = Date.now();
+    const waitUntil = Math.max(nextPaceSlotAt, now);
+    const delay = waitUntil - now;
+    if (delay > 0) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, delay);
+      });
+    }
+    nextPaceSlotAt = Date.now() + gap;
+  });
+  paceQueue = turn.catch(() => undefined);
+  await turn;
 }
 
 function parseResponseJson(text: string): unknown {
@@ -203,20 +214,22 @@ async function request(url: URL, init: RequestInit = {}): Promise<unknown> {
   await pace();
   const template = endpointTemplateFromUrl(url);
   const signal = AbortSignal.timeout(timeoutMs());
+  const current = session();
 
   let res: Response;
   try {
     res = await fetch(url, {
       ...init,
       signal,
-      headers: mergeHeaders(baseHeaders(session()), init.headers),
+      headers: mergeHeaders(baseHeaders(current), init.headers),
     });
   } catch (error: unknown) {
+    if (error instanceof InvalidSessionError) {
+      throw error;
+    }
     const cause = networkCauseFromError(error);
     const label = cause === 'timeout' ? 'timed out' : 'failed';
     throw new UpstreamNetworkError(template, cause, `Request to ${template} ${label}.`);
-  } finally {
-    lastRequestFinishedAt = Date.now();
   }
 
   if (res.status === 401) {
@@ -224,7 +237,18 @@ async function request(url: URL, init: RequestInit = {}): Promise<unknown> {
   }
 
   const contentType = res.headers.get('content-type') ?? undefined;
-  const text = await res.text().catch(() => '');
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (error: unknown) {
+    const cause = networkCauseFromError(error);
+    const label = cause === 'timeout' ? 'timed out' : 'failed';
+    throw new UpstreamNetworkError(
+      template,
+      cause,
+      `Request to ${template} ${label} while reading the response body.`,
+    );
+  }
 
   if (!res.ok) {
     throwForFailedResponse(res, template, text);
@@ -276,6 +300,10 @@ export const api: HomeExchangeClient = {
       requestInit.body = JSON.stringify(body);
     }
     return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), requestInit);
+  },
+
+  bffDel(endpoint: string, params?: Record<string, string>): Promise<unknown> {
+    return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), { method: 'DELETE' });
   },
 
   get(endpoint: string, params?: Record<string, string>): Promise<unknown> {

@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { InvalidSessionError } from './errors';
 import {
   defaultXdgSessionPath,
+  legacyDistAdaptersSessionPath,
   legacyRepoSessionPath,
+  migrateSessionFile,
+  packageRootFromSessionModule,
   readSessionFile,
   resolveSessionPath,
   writeSessionFile,
@@ -33,11 +36,29 @@ describe('session path resolution', () => {
     }
   });
 
+  it('points legacy adapter migration at dist/adapters/session.json under the package root', () => {
+    expect(legacyDistAdaptersSessionPath()).toBe(
+      path.join(packageRootFromSessionModule(), 'dist', 'adapters', SESSION_FILE),
+    );
+  });
+
   it('honours HOMEEXCHANGE_SESSION_PATH', async () => {
     await withTempDirectory(TEMP_PREFIX, (directory) => {
       const custom = path.join(directory, 'custom', SESSION_FILE);
       process.env[ENV_SESSION_PATH] = custom;
       expect(resolveSessionPath()).toBe(custom);
+    });
+  });
+
+  it('migrates a legacy session file to a new path with mode 0600', async () => {
+    await withTempDirectory(TEMP_PREFIX, (directory) => {
+      const source = path.join(directory, 'legacy', SESSION_FILE);
+      const target = path.join(directory, 'migrated', SESSION_FILE);
+      writeSessionFile(source, { token: 't', cookies: [], userId: '1' });
+      migrateSessionFile(source, target);
+      expect(fs.existsSync(target)).toBe(true);
+      expect(JSON.parse(fs.readFileSync(target, 'utf8'))).toEqual({ token: 't', cookies: [], userId: '1' });
+      expect(fs.existsSync(source)).toBe(false);
     });
   });
 

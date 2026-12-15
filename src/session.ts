@@ -31,6 +31,11 @@ export function legacyRepoSessionPath(): string {
   return path.join(packageRootFromSessionModule(), SESSION_FILE_NAME);
 }
 
+/** Session path used by pre-#160 builds (`dist/adapters/session.json`). */
+export function legacyDistAdaptersSessionPath(): string {
+  return path.join(packageRootFromSessionModule(), 'dist', 'adapters', SESSION_FILE_NAME);
+}
+
 export function defaultXdgSessionPath(): string {
   if (process.platform === 'win32') {
     const appData = process.env['APPDATA'] ?? path.join(os.homedir(), 'AppData', 'Roaming');
@@ -44,20 +49,58 @@ export function defaultRecordSessionPath(): string {
   return path.join(packageRootFromSessionModule(), RECORD_SESSION_FILE_NAME);
 }
 
+let legacyAdapterMigrationAttempted = false;
+
+export function migrateLegacyDistAdaptersSessionIfNeeded(): boolean {
+  if (legacyAdapterMigrationAttempted) return false;
+  legacyAdapterMigrationAttempted = true;
+  if (process.env['HOMEEXCHANGE_SESSION_PATH']) return false;
+
+  const source = legacyDistAdaptersSessionPath();
+  if (!fs.existsSync(source)) return false;
+
+  const target = defaultXdgSessionPath();
+  if (fs.existsSync(target)) return false;
+
+  migrateSessionFile(source, target);
+  return true;
+}
+
+export function migrateSessionFile(source: string, target: string): void {
+  if (fs.existsSync(target)) return;
+  const session = readSessionFile(source);
+  writeSessionFile(target, session);
+  try {
+    fs.unlinkSync(source);
+  } catch {
+    // Keep the legacy file if removal fails; reads still prefer the migrated target.
+  }
+}
+
 /**
  * Resolves where the login session is read and written.
- * Precedence: `HOMEEXCHANGE_SESSION_PATH`, legacy repo `session.json`, then XDG/APP DATA default.
+ * Precedence: `HOMEEXCHANGE_SESSION_PATH`, legacy repo `session.json`,
+ * migrated XDG path (from `dist/adapters/session.json`), then XDG default.
  */
 export function resolveSessionPath(): string {
   const fromEnv = process.env['HOMEEXCHANGE_SESSION_PATH'];
   if (fromEnv && fromEnv.length > 0) {
     return path.resolve(fromEnv);
   }
+  migrateLegacyDistAdaptersSessionIfNeeded();
   const legacy = legacyRepoSessionPath();
   if (fs.existsSync(legacy)) {
     return legacy;
   }
-  return defaultXdgSessionPath();
+  const adaptersLegacy = legacyDistAdaptersSessionPath();
+  if (fs.existsSync(adaptersLegacy)) {
+    return adaptersLegacy;
+  }
+  const xdg = defaultXdgSessionPath();
+  if (fs.existsSync(xdg)) {
+    return xdg;
+  }
+  return xdg;
 }
 
 export function readSessionFile(sessionPath: string): Session {

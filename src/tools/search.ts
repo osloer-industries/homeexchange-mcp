@@ -173,7 +173,7 @@ function parseHomeId(args: Args): string {
   return homeIdArgs.parse(args).home_id;
 }
 
-const handlers: Record<string, (args: Args) => Promise<unknown>> = {
+const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
   search_homes: searchHomes,
   get_home: (args) => api.bff(`/homes/${parseHomeId(args)}`),
   get_home_calendar: (args) => api.get(`/v1/homes/${parseHomeId(args)}/calendar`),
@@ -183,14 +183,21 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
     const payload = await api.bff('/v1/homes/me');
     return normalizeMyHomesResponse(payload, verbose);
   },
-  list_favorites: (args) => api.get('/v2/favorites/me', { 'filters[status]': '1', 'order_by[createdAt]': 'DESC', limit: String(numericParameter(args, 'limit', 20)) }),
-  add_favorite: (args) => api.post('/v2/favorites', { homeId: parseHomeId(args) }),
-  remove_favorite: (args) => api.del(`/v2/favorites/${parseHomeId(args)}`),
+  list_favorites: (args) => api.bff('/favorites', {
+    page: '1',
+    limit: String(numericParameter(args, 'limit', 20)),
+    format: 'full',
+  }),
+  add_favorite: (args) => api.bffPost('/favorites', { home_id: Number(parseHomeId(args)) }),
+  remove_favorite: (args) => api.bffDel(`/favorites/${parseHomeId(args)}`),
   list_saved_searches: (args) => api.bff('/search/saved-searches', { limit: String(numericParameter(args, 'limit', 100)) }),
 };
 
-export async function handleSearch(name: string, args: Args): Promise<unknown> {
+export async function handleSearch(name: string, args: Args | Record<string, unknown> = {}): Promise<unknown> {
   const handler = handlers[name];
   if (!handler) throw new Error(`Unknown search tool: ${name}`);
+  if (name === 'list_my_homes') {
+    return handler(listMyHomesArgsSchema.parse(args));
+  }
   return handler(searchArgsSchema.parse(args));
 }

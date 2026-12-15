@@ -38,13 +38,19 @@ export async function loginFromStorageState(
     throw new Error(`Storage state file not found: ${storageStatePath}`);
   }
   const launched = await chromium.launch({ headless: true });
-  const context = await launched.newContext({
-    ...interactiveContextInit(),
-    storageState: storageStatePath,
-  });
-  const page = await context.newPage();
-  await captureSessionFromPage(playwrightBrowserAdapter(launched), context, page, {
-    sessionPath,
-    storageImport: true,
-  });
+  try {
+    const context = await launched.newContext({
+      ...interactiveContextInit(),
+      storageState: storageStatePath,
+    });
+    const page = await context.newPage();
+    await captureSessionFromPage(playwrightBrowserAdapter(launched), context, page, {
+      sessionPath,
+      storageImport: true,
+    });
+  } finally {
+    if (launched.isConnected()) {
+      await launched.close();
+    }
+  }
 }
