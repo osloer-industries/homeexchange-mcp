@@ -59,7 +59,7 @@ function guestpointsPerNight(raw: z.infer<typeof homeRecordSchema>): number | nu
 }
 
 function listingUrl(id: string, existing?: string): string | null {
-  if (existing && existing.startsWith('https://')) return existing;
+  if (existing?.startsWith('https://')) return existing;
   if (id === 'unknown') return null;
   return `https://www.homeexchange.com/en/home/${id}`;
 }
