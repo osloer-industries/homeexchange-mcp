@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createRecorderPage, getRequestSummary, getResponseSummary, record } from './record';
 import { defaultRecordSessionPath } from './session';
+import { createMockPlaywrightBrowser } from '../test-support/mock-playwright-browser';
 import { sessionPathIn, withTempDirectory } from '../test-support/session-directory';
 
 describe('record summaries', () => {
@@ -67,12 +68,9 @@ describe('record', () => {
       cookies: vi.fn<() => Promise<{ name: string }[]>>().mockResolvedValue([{ name: 'session' }]),
       newPage: (): Promise<never> => Promise.reject(new Error('createPage is injected')),
     };
-    const browser = {
-      close,
-      isConnected: () => true,
-      newContext: vi.fn<() => Promise<typeof context>>().mockResolvedValue(context),
-      on: (_event: 'disconnected', listener: () => void) => { disconnected = listener; },
-    };
+    const browser = createMockPlaywrightBrowser(context, close, (listener) => {
+      disconnected = listener;
+    });
     const log = vi.fn<(message: string) => void>();
 
     await withTempDirectory('homeexchange-record-', async (directory) => {

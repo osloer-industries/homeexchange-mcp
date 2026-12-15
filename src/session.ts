@@ -8,7 +8,7 @@ const CONFIG_DIR_NAME = 'homeexchange-mcp';
 const SESSION_FILE_NAME = 'session.json';
 const RECORD_SESSION_FILE_NAME = 'session.record.json';
 
-export const sessionCookieSchema = z.object({
+const sessionCookieSchema = z.object({
   domain: z.string(),
   name: z.string(),
   value: z.string(),
@@ -51,7 +51,7 @@ export function defaultRecordSessionPath(): string {
 
 let legacyAdapterMigrationAttempted = false;
 
-export function migrateLegacyDistAdaptersSessionIfNeeded(): boolean {
+function migrateLegacyDistAdaptersSessionIfNeeded(): boolean {
   if (legacyAdapterMigrationAttempted) return false;
   legacyAdapterMigrationAttempted = true;
   if (process.env['HOMEEXCHANGE_SESSION_PATH']) return false;

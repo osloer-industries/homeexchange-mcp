@@ -11,7 +11,7 @@ const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const recommended = sonarjs.configs.recommended;
 const sonarRules = buildSonarjsFlatRules();
 
-const tsFiles = ["src/**/*.ts", "scripts/**/*.ts"];
+const tsFiles = ["src/**/*.ts", "scripts/**/*.ts", "scripts/**/*.mts"];
 const jsFiles = ["scripts/**/*.mjs", "packages/**/*.mjs"];
 
 export default [

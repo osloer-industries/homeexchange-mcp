@@ -49,7 +49,7 @@ function nestedRecord(record: HomeRecord, key: string): HomeRecord | undefined {
   return isRecord(value) ? value : undefined;
 }
 
-export function homesFromPayload(payload: unknown): HomeRecord[] {
+function homesFromPayload(payload: unknown): HomeRecord[] {
   if (Array.isArray(payload)) {
     return payload.filter(isRecord);
   }

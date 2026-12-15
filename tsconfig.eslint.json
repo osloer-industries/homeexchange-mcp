@@ -22,6 +22,6 @@
     "rewriteRelativeImportExtensions": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts"],
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "scripts/**/*.mts"],
   "exclude": ["dist", "coverage", "node_modules"]
 }

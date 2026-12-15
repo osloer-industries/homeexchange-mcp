@@ -93,6 +93,18 @@ function writeTempSrcSource(source: string, fileName: string): { filePath: strin
   };
 }
 
+function writeTempScriptsSource(source: string, fileName: string): { filePath: string; cleanup: () => void } {
+  const tempDir = mkdtempSync(join(repoRoot, "scripts", "gate-self-"));
+  const filePath = join(tempDir, fileName);
+  writeFileSync(filePath, source, "utf8");
+  return {
+    filePath,
+    cleanup: () => {
+      rmSync(tempDir, { recursive: true, force: true });
+    },
+  };
+}
+
 describe("gate self-test harness", () => {
   it("treats exit 0 (no findings) as a failed canary expectation", () => {
     const { filePath, cleanup } = writeTempOxlintSource(
@@ -228,6 +240,19 @@ describe("gate self-tests (SonarJS shortcuts)", () => {
     const { filePath, cleanup } = writeTempSrcSource(
       `import { expect, it } from "vitest";\nit("bad", () => { expect(true).toBe(true); });\n`,
       "trivial.test.ts",
+    );
+    try {
+      expect.assertions(2);
+      assertLintReportsRule(runSonarjsOnFile(filePath), "sonarjs/no-trivial-assertions");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("lints scripts/**/*.mts with SonarJS shift-left rules", () => {
+    const { filePath, cleanup } = writeTempScriptsSource(
+      `import { expect, it } from "vitest";\nit("bad", () => { expect(true).toBe(true); });\n`,
+      "trivial-gate.mts",
     );
     try {
       expect.assertions(2);
