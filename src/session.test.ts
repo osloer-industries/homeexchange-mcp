@@ -1,0 +1,99 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { InvalidSessionError } from './errors';
+import {
+  defaultXdgSessionPath,
+  legacyRepoSessionPath,
+  readSessionFile,
+  resolveSessionPath,
+  writeSessionFile,
+} from './session';
+import { withTempDirectory } from '../test-support/session-directory';
+
+const TEMP_PREFIX = 'he-session-';
+const SESSION_FILE = 'session.json';
+const ENV_SESSION_PATH = 'HOMEEXCHANGE_SESSION_PATH';
+const ENV_XDG_CONFIG = 'XDG_CONFIG_HOME';
+
+describe('session path resolution', () => {
+  const previousSessionPath = process.env[ENV_SESSION_PATH];
+  const previousXdg = process.env[ENV_XDG_CONFIG];
+
+  afterEach(() => {
+    if (previousSessionPath === undefined) {
+      delete process.env[ENV_SESSION_PATH];
+    } else {
+      process.env[ENV_SESSION_PATH] = previousSessionPath;
+    }
+    if (previousXdg === undefined) {
+      delete process.env[ENV_XDG_CONFIG];
+    } else {
+      process.env[ENV_XDG_CONFIG] = previousXdg;
+    }
+  });
+
+  it('honours HOMEEXCHANGE_SESSION_PATH', async () => {
+    await withTempDirectory(TEMP_PREFIX, (directory) => {
+      const custom = path.join(directory, 'custom', SESSION_FILE);
+      process.env[ENV_SESSION_PATH] = custom;
+      expect(resolveSessionPath()).toBe(custom);
+    });
+  });
+
+  it('prefers legacy repo session.json over XDG when the file exists', () => {
+    const legacy = legacyRepoSessionPath();
+    const hadLegacy = fs.existsSync(legacy);
+    const backup = `${legacy}.bak-coverage`;
+    if (hadLegacy) {
+      fs.copyFileSync(legacy, backup);
+    }
+    try {
+      writeSessionFile(legacy, { token: null, cookies: [], userId: null });
+      delete process.env[ENV_SESSION_PATH];
+      expect(resolveSessionPath()).toBe(legacy);
+    } finally {
+      if (hadLegacy) {
+        fs.copyFileSync(backup, legacy);
+        fs.unlinkSync(backup);
+      } else if (fs.existsSync(legacy)) {
+        fs.unlinkSync(legacy);
+      }
+    }
+  });
+
+  it('uses the XDG default when env is unset and legacy file is absent', async () => {
+    await withTempDirectory(TEMP_PREFIX, (directory) => {
+      delete process.env[ENV_SESSION_PATH];
+      process.env[ENV_XDG_CONFIG] = path.join(directory, 'config');
+      expect(resolveSessionPath()).toBe(defaultXdgSessionPath());
+    });
+  });
+});
+
+describe('session file IO', () => {
+  it('rejects invalid sessions without leaking secrets', async () => {
+    await withTempDirectory(TEMP_PREFIX, (directory) => {
+      const sessionPath = path.join(directory, SESSION_FILE);
+      fs.writeFileSync(sessionPath, JSON.stringify({ token: 'secret-token', cookies: 'bad' }));
+      let caught: unknown;
+      try {
+        readSessionFile(sessionPath);
+      } catch (error: unknown) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(InvalidSessionError);
+      expect(String(caught)).not.toContain('secret-token');
+    });
+  });
+
+  it.skipIf(process.platform === 'win32')('writes session files with mode 0600 on Unix', async () => {
+    await withTempDirectory(TEMP_PREFIX, (directory) => {
+      const sessionPath = path.join(directory, 'nested', SESSION_FILE);
+      writeSessionFile(sessionPath, { token: null, cookies: [], userId: null });
+      expect(fs.existsSync(sessionPath)).toBe(true);
+      const mode = fs.statSync(sessionPath).mode & 0o777;
+      expect(mode).toBe(0o600);
+    });
+  });
+});

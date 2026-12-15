@@ -1,8 +1,24 @@
 import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { z } from 'zod';
+import {
+  clientErrorMessage,
+  endpointTemplateFromUrl,
+  looksLikeHtmlBody,
+  UpstreamBlockedError,
+  UpstreamHttpError,
+  UpstreamNetworkError,
+  UpstreamParseError,
+} from '../../errors';
+import { loadOptionalDotEnv } from '../../env';
 import { HOMEEXCHANGE_API_ORIGINS } from '../../domain/homeexchange-origins';
+import {
+  readSessionFile,
+  resolveSessionPath,
+  subscribeSessionFileUpdates,
+  type Session,
+} from '../../session';
 import { isHomeExchangeApiUrl, isHomeExchangeHostname } from '../../security';
+
+loadOptionalDotEnv();
 
 export interface HomeExchangeClient {
   bff(endpoint: string, params?: Record<string, string>): Promise<unknown>;
@@ -18,49 +34,75 @@ export interface HomeExchangeClient {
   post(endpoint: string, body: unknown, params?: Record<string, string>): Promise<unknown>;
 }
 
-const SESSION_PATH = path.resolve(__dirname, '../session.json');
-
 export class SessionExpiredError extends Error {
-  constructor() {
-    super('Session expired. Run: npm run login');
+  readonly sessionPath: string;
+
+  constructor(sessionPath: string) {
+    super(
+      `Session expired. Re-run \`npm run login\` to refresh credentials (session file: ${sessionPath}).`,
+    );
     this.name = 'SessionExpiredError';
+    this.sessionPath = sessionPath;
   }
-}
-
-const sessionSchema = z.object({ token: z.string().nullable(), cookies: z.array(z.object({ name: z.string(), value: z.string(), domain: z.string() })), userId: z.string().nullable() });
-type Session = z.infer<typeof sessionSchema>;
-
-function loadSession(): Session {
-  if (!fs.existsSync(SESSION_PATH)) {
-    throw new Error('No session found. Run: npm run login');
-  }
-  return sessionSchema.parse(JSON.parse(fs.readFileSync(SESSION_PATH, 'utf8')));
 }
 
 let cachedSession: Session | undefined;
+let cachedSessionPath: string | undefined;
+let cachedMtimeMs: number | undefined;
 
-function session(): Session {
-  cachedSession ??= loadSession();
+function currentSessionPath(): string {
+  return resolveSessionPath();
+}
+
+function loadSession(): Session {
+  const resolved = currentSessionPath();
+  let mtimeMs: number | undefined;
+  try {
+    mtimeMs = fs.statSync(resolved).mtimeMs;
+  } catch {
+    mtimeMs = undefined;
+  }
+  if (
+    cachedSession !== undefined
+    && cachedSessionPath === resolved
+    && mtimeMs !== undefined
+    && cachedMtimeMs === mtimeMs
+  ) {
+    return cachedSession;
+  }
+  cachedSessionPath = resolved;
+  cachedMtimeMs = mtimeMs;
+  cachedSession = readSessionFile(resolved);
   return cachedSession;
 }
 
-function cookieHeader(): string {
-  return session().cookies
-    .filter((c) => {
-      return isHomeExchangeHostname(c.domain);
-    })
+/** Clears in-memory session cache (tests and after login). */
+export function invalidateSessionCache(): void {
+  cachedSession = undefined;
+  cachedSessionPath = undefined;
+  cachedMtimeMs = undefined;
+}
+
+subscribeSessionFileUpdates(invalidateSessionCache);
+
+function session(): Session {
+  return loadSession();
+}
+
+function cookieHeader(current: Session): string {
+  return current.cookies
+    .filter((c) => isHomeExchangeHostname(c.domain))
     .map((c) => `${c.name}=${c.value}`)
     .join('; ');
 }
 
-function baseHeaders(): Record<string, string> {
-  const currentSession = session();
+function baseHeaders(current: Session): Record<string, string> {
   return {
     'Content-Type': 'application/json',
     Accept: 'application/json',
     'Accept-Language': 'en',
-    ...(currentSession.token ? { Authorization: currentSession.token } : {}),
-    Cookie: cookieHeader(),
+    ...(current.token ? { Authorization: current.token } : {}),
+    Cookie: cookieHeader(current),
   };
 }
 
@@ -81,26 +123,133 @@ function endpointUrl(base: string, endpoint: string, params?: Record<string, str
   return url;
 }
 
+function timeoutMs(): number {
+  const raw = process.env['HOMEEXCHANGE_TIMEOUT_MS'];
+  const parsed = raw === undefined ? 15_000 : Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 15_000;
+}
+
+function minIntervalMs(): number {
+  const raw = process.env['HOMEEXCHANGE_MIN_INTERVAL_MS'];
+  const parsed = raw === undefined ? 0 : Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+let lastRequestFinishedAt = 0;
+
+async function pace(): Promise<void> {
+  const gap = minIntervalMs();
+  if (gap <= 0) return;
+  const elapsed = Date.now() - lastRequestFinishedAt;
+  if (elapsed < gap) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, gap - elapsed);
+    });
+  }
+}
+
+function parseResponseJson(text: string): unknown {
+  return JSON.parse(text);
+}
+
+function throwForFailedResponse(
+  res: Response,
+  template: string,
+  text: string,
+): never {
+  if (res.status === 403 || res.status === 429) {
+    const retryAfter = res.headers.get('retry-after');
+    const retryAfterSeconds = retryAfter ? Number(retryAfter) : undefined;
+    const retryNote =
+      retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds)
+        ? ` Retry after ${retryAfterSeconds} seconds.`
+        : '';
+    throw new UpstreamBlockedError(
+      template,
+      `HomeExchange returned ${res.status} for ${template}.${retryNote}`,
+    );
+  }
+  if (res.status >= 500) {
+    throw new UpstreamHttpError(
+      res.status,
+      template,
+      `HTTP ${res.status} ${res.statusText} for ${template}.`,
+    );
+  }
+  const detail = clientErrorMessage(text);
+  throw new UpstreamHttpError(
+    res.status,
+    template,
+    detail.length > 0
+      ? `HTTP ${res.status} ${res.statusText} for ${template}: ${detail}`
+      : `HTTP ${res.status} ${res.statusText} for ${template}.`,
+  );
+}
+
+function networkCauseFromError(error: unknown): 'timeout' | 'dns' | 'reset' | 'other' {
+  if (!(error instanceof Error)) return 'other';
+  const code = 'code' in error && typeof error.code === 'string' ? error.code : '';
+  if (error.name === 'TimeoutError' || code === 'ETIMEDOUT' || code === 'ABORT_ERR') return 'timeout';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'dns';
+  if (code === 'ECONNRESET' || code === 'EPIPE') return 'reset';
+  return 'other';
+}
+
 async function request(url: URL, init: RequestInit = {}): Promise<unknown> {
   if (!isHomeExchangeApiUrl(url)) {
     throw new Error(`Refusing request to untrusted origin: ${url.origin}`);
   }
 
-  const res = await fetch(url, {
-    ...init,
-    headers: mergeHeaders(baseHeaders(), init.headers),
-  });
+  await pace();
+  const template = endpointTemplateFromUrl(url);
+  const signal = AbortSignal.timeout(timeoutMs());
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      signal,
+      headers: mergeHeaders(baseHeaders(session()), init.headers),
+    });
+  } catch (error: unknown) {
+    const cause = networkCauseFromError(error);
+    const label = cause === 'timeout' ? 'timed out' : 'failed';
+    throw new UpstreamNetworkError(template, cause, `Request to ${template} ${label}.`);
+  } finally {
+    lastRequestFinishedAt = Date.now();
+  }
 
   if (res.status === 401) {
-    throw new SessionExpiredError();
-  }
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`HTTP ${res.status} ${res.statusText}: ${body.slice(0, 200)}`);
+    throw new SessionExpiredError(currentSessionPath());
   }
 
-  const text = await res.text();
-  return text ? JSON.parse(text) : {};
+  const contentType = res.headers.get('content-type') ?? undefined;
+  const text = await res.text().catch(() => '');
+
+  if (!res.ok) {
+    throwForFailedResponse(res, template, text);
+  }
+
+  if (!text) {
+    return {};
+  }
+
+  if (looksLikeHtmlBody(text)) {
+    throw new UpstreamBlockedError(
+      template,
+      `Expected JSON from ${template} but received an HTML response (possible bot challenge).`,
+    );
+  }
+
+  try {
+    return parseResponseJson(text);
+  } catch {
+    throw new UpstreamParseError(
+      template,
+      contentType,
+      `Could not parse JSON from ${template}.`,
+    );
+  }
 }
 
 export const api: HomeExchangeClient = {
@@ -112,7 +261,7 @@ export const api: HomeExchangeClient = {
     endpoint: string,
     body: unknown,
     params?: Record<string, string>,
-    headers?: Record<string, string>
+    headers?: Record<string, string>,
   ): Promise<unknown> {
     return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), {
       method: 'POST',
@@ -122,11 +271,11 @@ export const api: HomeExchangeClient = {
   },
 
   bffPatch(endpoint: string, body?: unknown, params?: Record<string, string>): Promise<unknown> {
-    const init: RequestInit = { method: 'PATCH' };
+    const requestInit: RequestInit = { method: 'PATCH' };
     if (body !== undefined) {
-      init.body = JSON.stringify(body);
+      requestInit.body = JSON.stringify(body);
     }
-    return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), init);
+    return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), requestInit);
   },
 
   get(endpoint: string, params?: Record<string, string>): Promise<unknown> {
