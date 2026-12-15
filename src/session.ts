@@ -33,7 +33,7 @@ export function legacyRepoSessionPath(): string {
 
 /** Session path used by pre-#160 builds (`dist/adapters/session.json`). */
 export function legacyDistAdaptersSessionPath(): string {
-  return path.join(packageRootFromSessionModule(), 'adapters', SESSION_FILE_NAME);
+  return path.join(packageRootFromSessionModule(), 'dist', 'adapters', SESSION_FILE_NAME);
 }
 
 export function defaultXdgSessionPath(): string {

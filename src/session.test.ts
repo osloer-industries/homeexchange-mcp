@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { InvalidSessionError } from './errors';
 import {
   defaultXdgSessionPath,
+  legacyDistAdaptersSessionPath,
   legacyRepoSessionPath,
   migrateSessionFile,
+  packageRootFromSessionModule,
   readSessionFile,
   resolveSessionPath,
   writeSessionFile,
@@ -32,6 +34,12 @@ describe('session path resolution', () => {
     } else {
       process.env[ENV_XDG_CONFIG] = previousXdg;
     }
+  });
+
+  it('points legacy adapter migration at dist/adapters/session.json under the package root', () => {
+    expect(legacyDistAdaptersSessionPath()).toBe(
+      path.join(packageRootFromSessionModule(), 'dist', 'adapters', SESSION_FILE),
+    );
   });
 
   it('honours HOMEEXCHANGE_SESSION_PATH', async () => {
