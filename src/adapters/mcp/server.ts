@@ -1,4 +1,7 @@
+import { loadOptionalDotEnv } from '../../env';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+
+loadOptionalDotEnv();
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { type CallToolResult } from '@modelcontextprotocol/sdk/types.js';

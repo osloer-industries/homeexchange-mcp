@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 session.json
+session.record.json
 *.har
 api-map.json
 .worktrees/

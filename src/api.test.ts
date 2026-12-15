@@ -1,38 +1,58 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, SessionExpiredError } from './api';
+import {
+  api,
+  invalidateSessionCache,
+  SessionExpiredError,
+  UpstreamBlockedError,
+  UpstreamHttpError,
+  UpstreamNetworkError,
+  UpstreamParseError,
+} from './api';
+import { endpointTemplateFromUrl } from './errors';
 
 const { fetchMock } = vi.hoisted(() => ({
   fetchMock: vi.fn<typeof fetch>(),
 }));
 
-function responseStatusText(status: number): string {
-  if (status === 500) return 'Internal Server Error';
-  if (status === 204) return 'No Content';
-  return 'OK';
-}
+const mockSession = {
+  token: 'Bearer test-token',
+  cookies: [
+    { name: 'trusted', value: 'yes', domain: '.homeexchange.com' },
+    { name: 'untrusted', value: 'no', domain: 'evilhomeexchange.com' },
+  ],
+  userId: '123',
+};
 
-function response(body: string | null, status = 200): Response {
-  return new Response(body, {
-    status,
-    statusText: responseStatusText(status),
-  });
-}
-
-vi.mock('fs', () => ({
-  existsSync: vi.fn<() => boolean>(() => true),
-  readFileSync: vi.fn<() => string>(() => JSON.stringify({
-    token: 'Bearer test-token',
-    cookies: [
-      { name: 'trusted', value: 'yes', domain: '.homeexchange.com' },
-      { name: 'untrusted', value: 'no', domain: 'evilhomeexchange.com' },
-    ],
-    userId: '123',
-  })),
-}));
+vi.mock('./session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./session')>();
+  return {
+    ...actual,
+    resolveSessionPath: () => '/mock/homeexchange/session.json',
+    readSessionFile: () => mockSession,
+    subscribeSessionFileUpdates: () => () => undefined,
+  };
+});
 
 vi.stubGlobal('fetch', fetchMock);
 
 const USERS_ME_PATH = '/v1/users/123';
+
+function responseStatusText(status: number): string {
+  if (status === 500) return 'Internal Server Error';
+  if (status === 204) return 'No Content';
+  if (status === 404) return 'Not Found';
+  if (status === 403) return 'Forbidden';
+  if (status === 429) return 'Too Many Requests';
+  return 'OK';
+}
+
+function response(body: string | null, status = 200, headers?: Record<string, string>): Response {
+  return new Response(body, {
+    status,
+    statusText: responseStatusText(status),
+    ...(headers ? { headers } : {}),
+  });
+}
 
 function isRequestInit(value: unknown): value is RequestInit {
   return typeof value === 'object' && value !== null;
@@ -46,10 +66,20 @@ function fetchCall(index: number): [URL, RequestInit] {
   return [call[0], call[1]];
 }
 
+describe('endpointTemplateFromUrl', () => {
+  it('replaces numeric path segments with :id', () => {
+    const url = new URL('https://api.homeexchange.com/v1/homes/1950607/calendar');
+    expect(endpointTemplateFromUrl(url)).toBe('/v1/homes/:id/calendar');
+    expect(endpointTemplateFromUrl(url)).not.toContain('1950607');
+  });
+});
+
 describe('api client', () => {
   beforeEach(() => {
+    invalidateSessionCache();
     fetchMock.mockReset();
     fetchMock.mockImplementation(() => Promise.resolve(response(JSON.stringify({ ok: true }))));
+    delete process.env['HOMEEXCHANGE_MIN_INTERVAL_MS'];
   });
 
   it('sends authenticated requests only to the API origin', async () => {
@@ -97,21 +127,81 @@ describe('api client', () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: 'DELETE' });
   });
 
-  it('reports an expired session without exposing the response body', async () => {
+  it('reports an expired session with the configured session path', async () => {
     fetchMock.mockResolvedValueOnce(response('private response', 401));
 
     const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SessionExpiredError);
     expect(error).toMatchObject({
       name: 'SessionExpiredError',
-      message: 'Session expired. Run: npm run login',
+      sessionPath: '/mock/homeexchange/session.json',
     });
+    expect(String(error)).not.toContain('private response');
   });
 
-  it('limits error response details', async () => {
+  it('maps server errors without leaking long 5xx bodies', async () => {
     fetchMock.mockResolvedValueOnce(response('x'.repeat(300), 500));
 
-    await expect(api.get(USERS_ME_PATH)).rejects.toThrow(`HTTP 500 Internal Server Error: ${'x'.repeat(200)}`);
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(UpstreamHttpError);
+    expect(String(error)).not.toContain('x'.repeat(200));
+    expect(error).toMatchObject({ endpointTemplate: '/v1/users/:id' });
+  });
+
+  it('maps 404 responses with a truncated client error body', async () => {
+    fetchMock.mockResolvedValueOnce(response('missing resource', 404));
+
+    await expect(api.get(USERS_ME_PATH)).rejects.toThrow('HTTP 404');
+  });
+
+  it('maps blocked responses for 403 and 429', async () => {
+    fetchMock.mockResolvedValueOnce(response('', 403));
+    await expect(api.get(USERS_ME_PATH)).rejects.toBeInstanceOf(UpstreamBlockedError);
+
+    fetchMock.mockResolvedValueOnce(response('', 429, { 'retry-after': '30' }));
+    const blocked: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(blocked).toBeInstanceOf(UpstreamBlockedError);
+    expect(String(blocked)).toContain('30');
+  });
+
+  it('maps HTML responses to blocked errors', async () => {
+    fetchMock.mockResolvedValueOnce(response('<html><body>challenge</body></html>', 200));
+
+    await expect(api.get(USERS_ME_PATH)).rejects.toBeInstanceOf(UpstreamBlockedError);
+  });
+
+  it('maps invalid JSON to parse errors', async () => {
+    fetchMock.mockResolvedValueOnce(response('not-json', 200, { 'content-type': 'application/json' }));
+
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(UpstreamParseError);
+  });
+
+  it('maps connection resets to UpstreamNetworkError', async () => {
+    const resetError = new Error('socket hang up');
+    Object.assign(resetError, { code: 'ECONNRESET' });
+    fetchMock.mockRejectedValueOnce(resetError);
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ cause: 'reset' });
+  });
+
+  it('maps DNS failures to UpstreamNetworkError', async () => {
+    const dnsError = new Error('getaddrinfo ENOTFOUND');
+    Object.assign(dnsError, { code: 'ENOTFOUND' });
+    fetchMock.mockRejectedValueOnce(dnsError);
+
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ cause: 'dns' });
+  });
+
+  it('maps network timeouts to UpstreamNetworkError', async () => {
+    const timeoutError = new Error('timed out');
+    timeoutError.name = 'TimeoutError';
+    fetchMock.mockRejectedValueOnce(timeoutError);
+
+    const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(UpstreamNetworkError);
+    expect(error).toMatchObject({ cause: 'timeout' });
   });
 
   it('handles successful empty responses', async () => {
