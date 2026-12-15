@@ -9,6 +9,10 @@ const HOME_STATUS_LABELS: Readonly<Record<number, string>> = {
   5: 'published',
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 const CALENDAR_STATUS_LABELS: Readonly<Record<number, string>> = {
   0: 'not_configured',
   1: 'configured',
@@ -22,8 +26,24 @@ export function describeHomeStatus(code: unknown): { code: number | null; label:
   return { code, label: HOME_STATUS_LABELS[code] ?? 'unknown' };
 }
 
-export function describeCalendarStatus(code: unknown): { code: number | null; label: string } {
-  if (typeof code !== 'number' || !Number.isFinite(code)) {
+export function calendarStatusCode(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (isRecord(value)) {
+    for (const key of ['status', 'id', 'code', 'state', 'value']) {
+      const candidate = value[key];
+      if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
+
+export function describeCalendarStatus(value: unknown): { code: number | null; label: string } {
+  const code = calendarStatusCode(value);
+  if (code === null) {
     return { code: null, label: 'unknown' };
   }
   return { code, label: CALENDAR_STATUS_LABELS[code] ?? 'unknown' };

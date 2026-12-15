@@ -29,6 +29,7 @@ export interface HomeExchangeClient {
     headers?: Record<string, string>,
   ): Promise<unknown>;
   bffPatch(endpoint: string, body?: unknown, params?: Record<string, string>): Promise<unknown>;
+  bffDel(endpoint: string, params?: Record<string, string>): Promise<unknown>;
   del(endpoint: string, params?: Record<string, string>): Promise<unknown>;
   get(endpoint: string, params?: Record<string, string>): Promise<unknown>;
   post(endpoint: string, body: unknown, params?: Record<string, string>): Promise<unknown>;
@@ -276,6 +277,10 @@ export const api: HomeExchangeClient = {
       requestInit.body = JSON.stringify(body);
     }
     return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), requestInit);
+  },
+
+  bffDel(endpoint: string, params?: Record<string, string>): Promise<unknown> {
+    return request(endpointUrl(HOMEEXCHANGE_API_ORIGINS.bff, endpoint, params), { method: 'DELETE' });
   },
 
   get(endpoint: string, params?: Record<string, string>): Promise<unknown> {

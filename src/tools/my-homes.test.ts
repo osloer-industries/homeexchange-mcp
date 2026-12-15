@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compactHomeListing, normalizeMyHomesResponse } from './my-homes';
+import { MY_HOMES_LIVE_SHAPE_FIXTURE } from '../../test-support/my-homes-live-shape.fixture';
+import { calendarStatusFromHome, compactHomeListing, normalizeMyHomesResponse } from './my-homes';
 
 const SECRET_EMAIL = 'secret@example.com';
 
@@ -34,14 +35,41 @@ describe('normalizeMyHomesResponse', () => {
     expect(JSON.stringify(compact)).not.toContain(SECRET_EMAIL);
   });
 
-  it('normalizes object-shaped responses and invalid payloads', () => {
+  it('normalizes the live top-level array shape with object calendar_status', () => {
+    const result = normalizeMyHomesResponse(MY_HOMES_LIVE_SHAPE_FIXTURE, false);
+    expect(result).toMatchObject({
+      homes: [
+        {
+          id: '9010001',
+          title: 'Central Paris home',
+          address: '10 Rue de la Paix',
+          country: 'FR',
+          status: { code: 5, label: 'published' },
+          calendar_status: { code: 1, label: 'configured' },
+          calendar_updated_at: '2026-11-01T00:00:00+00:00',
+          guestpoints_per_night: 15,
+        },
+        {
+          id: '9010002',
+          status: { code: -5, label: 'incomplete' },
+          calendar_status: { code: 0, label: 'not_configured' },
+        },
+      ],
+    });
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain('owner-one@example.test');
+    expect(serialized).not.toContain('owner-two@example.test');
+    expect(calendarStatusFromHome(MY_HOMES_LIVE_SHAPE_FIXTURE[0])).toBe(1);
+  });
+
+  it('normalizes object-shaped responses and surfaces warnings for unusable payloads', () => {
     expect(normalizeMyHomesResponse({ homes: [{ id: 7, status: -5 }] }, false)).toMatchObject({
       homes: [{ id: '7', status: { code: -5, label: 'incomplete' } }],
     });
-    expect(normalizeMyHomesResponse(null, false)).toEqual({
+    const empty = normalizeMyHomesResponse(null, false);
+    expect(empty).toMatchObject({
       homes: [],
-      status_labels: expect.any(Object),
-      calendar_status_labels: expect.any(Object),
+      warnings: expect.arrayContaining([expect.stringContaining('empty /v1/homes/me')]),
     });
   });
 
