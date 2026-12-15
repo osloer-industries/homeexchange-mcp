@@ -87,7 +87,7 @@ function cityFromCommaSeparatedAddress(address: string | null): string | null {
   if (parts.length < 2) {
     return null;
   }
-  return parts[parts.length - 2] ?? null;
+  return parts.at(-2) ?? null;
 }
 
 function homeCity(raw: HomeRecord, detail?: HomeRecord, location?: HomeRecord): string | null {
