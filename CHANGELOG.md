@@ -2,6 +2,20 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.3.0](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.4...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* headless-friendly session, login paths, and compact list_my_homes ([#160](https://github.com/osloer-industries/homeexchange-mcp/issues/160)) ([3ab3e68](https://github.com/osloer-industries/homeexchange-mcp/commit/3ab3e687ec2715624985bfc0ae73f16f44f11c8b))
+
+
+### Bug Fixes
+
+* **ci:** restore check gate and address Greptile [#155](https://github.com/osloer-industries/homeexchange-mcp/issues/155) quality items ([#163](https://github.com/osloer-industries/homeexchange-mcp/issues/163)) ([b8033f2](https://github.com/osloer-industries/homeexchange-mcp/commit/b8033f27f27a4e0d0ff50c5d704fc9bbc3a11e06))
+* **list_my_homes:** map city, bedrooms, and calendar_status from live shape ([#165](https://github.com/osloer-industries/homeexchange-mcp/issues/165)) ([4cc1ded](https://github.com/osloer-industries/homeexchange-mcp/commit/4cc1ded00a7a23565cce32c7ed02b9cff1b3e790))
+* post-[#160](https://github.com/osloer-industries/homeexchange-mcp/issues/160) list_my_homes, favorites, and session migration ([#162](https://github.com/osloer-industries/homeexchange-mcp/issues/162)) ([75f1e8d](https://github.com/osloer-industries/homeexchange-mcp/commit/75f1e8dec510d460a8862eb9ed549b4dfa5eb07f))
+
 ## [0.2.4](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.3...v0.2.4) (2026-12-08)
 
 
