@@ -107,6 +107,7 @@ npm run login -- --storage-state /path/to/storage-state.json
 | Variable | Purpose |
 |----------|---------|
 | `HOMEEXCHANGE_SESSION_PATH` | Override session file location |
+| (migration) | Upgrades copy `dist/adapters/session.json` to the XDG path automatically when present |
 | `HOMEEXCHANGE_TIMEOUT_MS` | Upstream HTTP timeout (default `15000`) |
 | `HOMEEXCHANGE_MIN_INTERVAL_MS` | Minimum gap between upstream requests (default `0`) |
 | `HOMEEXCHANGE_GEOCODING_TOKEN` | Personal geocoding token for `search_homes` with `location` |

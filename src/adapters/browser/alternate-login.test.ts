@@ -48,6 +48,28 @@ describe('alternate login flows', () => {
     );
   });
 
+  it('closes the launched browser when context creation fails', async () => {
+    const close = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const browser = {
+      close,
+      isConnected: () => true,
+      contexts: () => [],
+      newContext: () => Promise.reject(new Error('invalid storage state')),
+      on: () => undefined,
+    };
+    launchBrowser.mockResolvedValueOnce(browser);
+
+    await withTempDirectory('he-alt-login-fail-', async (directory) => {
+      const statePath = `${directory}/state.json`;
+      fs.writeFileSync(statePath, JSON.stringify({ cookies: [], origins: [] }));
+      await expect(loginFromStorageState(statePath, `${directory}/session.json`)).rejects.toThrow(
+        'invalid storage state',
+      );
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(captureSessionFromPage).not.toHaveBeenCalled();
+    });
+  });
+
   it('imports storage state headlessly', async () => {
     await withTempDirectory('he-alt-login-', async (directory) => {
       const statePath = `${directory}/state.json`;
