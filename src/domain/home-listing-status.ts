@@ -26,14 +26,28 @@ export function describeHomeStatus(code: unknown): { code: number | null; label:
   return { code, label: HOME_STATUS_LABELS[code] ?? 'unknown' };
 }
 
-export function calendarStatusCode(value: unknown): number | null {
+function readFiniteNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;
   }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+export function calendarStatusCode(value: unknown): number | null {
+  const direct = readFiniteNumber(value);
+  if (direct !== null) {
+    return direct;
+  }
   if (isRecord(value)) {
-    for (const key of ['status', 'id', 'code', 'state', 'value']) {
-      const candidate = value[key];
-      if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+    for (const key of ['status', 'id', 'code', 'state', 'value', 'type']) {
+      const candidate = readFiniteNumber(value[key]);
+      if (candidate !== null) {
         return candidate;
       }
     }
@@ -43,10 +57,18 @@ export function calendarStatusCode(value: unknown): number | null {
 
 export function describeCalendarStatus(value: unknown): { code: number | null; label: string } {
   const code = calendarStatusCode(value);
-  if (code === null) {
-    return { code: null, label: 'unknown' };
+  if (code !== null) {
+    return { code, label: CALENDAR_STATUS_LABELS[code] ?? 'unknown' };
   }
-  return { code, label: CALENDAR_STATUS_LABELS[code] ?? 'unknown' };
+  if (isRecord(value)) {
+    for (const key of ['label', 'name']) {
+      const apiLabel = value[key];
+      if (typeof apiLabel === 'string' && apiLabel.length > 0) {
+        return { code: null, label: apiLabel };
+      }
+    }
+  }
+  return { code: null, label: 'unknown' };
 }
 
 export const HOME_STATUS_LABEL_DOCUMENTATION = { ...HOME_STATUS_LABELS };

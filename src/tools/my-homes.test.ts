@@ -42,7 +42,9 @@ describe('normalizeMyHomesResponse', () => {
         {
           id: '9010001',
           title: 'Central Paris home',
-          address: '10 Rue de la Paix',
+          address: '10 Rue de la Paix, Paris, France',
+          city: 'Paris',
+          bedrooms: 2,
           country: 'FR',
           status: { code: 5, label: 'published' },
           calendar_status: { code: 1, label: 'configured' },
@@ -51,6 +53,8 @@ describe('normalizeMyHomesResponse', () => {
         },
         {
           id: '9010002',
+          city: 'Bristol',
+          bedrooms: 1,
           status: { code: -5, label: 'incomplete' },
           calendar_status: { code: 0, label: 'not_configured' },
         },
