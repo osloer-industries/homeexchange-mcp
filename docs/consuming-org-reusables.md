@@ -17,7 +17,7 @@ Grant **job-level** `actions: read` on the workflow-security calling job (not at
 | Caller file | Org reusable | Notes |
 | --- | --- | --- |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`workflow-security` job) | `workflow-security.yml` | actionlint + zizmor; **job**-level `actions: read`. |
-| same (`quality` job) | `node-npm-quality.yml` | `precommit`; `fetch-depth: 0`; `pr-pre-check-script: scripts/check-guardrail-changes.ts`; nested `packages/eslint-sonarjs`. |
+| same (`quality` job) | `node-npm-quality.yml` | `check`; `fetch-depth: 0`; `pr-pre-check-script: scripts/check-guardrail-changes.ts`; nested `packages/eslint-sonarjs`. |
 | same (`codeql` job) | `codeql-javascript-typescript.yml` | Public repo: default Code Scanning upload. Weekly schedule on `CI`. |
 | same (`sonar-analyze` job) | `sonarqube-cloud-node.yml` | Skipped on `merge_group`; `coverage-npm-script: coverage:sonar`. |
 | same (`sonar-zero-open-issues` job) | `sonarcloud-zero-issues.yml` | Pull requests only; `ce-task-id` from `sonar-analyze`. |
