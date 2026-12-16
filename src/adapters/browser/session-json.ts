@@ -1,13 +1,19 @@
-import * as fs from 'node:fs';
+import { sessionSchema, writeSecureJsonFile, writeSessionFile } from '../../session';
 
 export function writeSessionJson(sessionPath: string, payload: unknown): void {
-  fs.writeFileSync(sessionPath, JSON.stringify(payload, null, 2));
+  const parsed = sessionSchema.safeParse(payload);
+  if (parsed.success) {
+    writeSessionFile(sessionPath, parsed.data);
+    return;
+  }
+  writeSecureJsonFile(sessionPath, payload);
 }
 
 export async function closeBrowserWhenConnected(browser: {
   close(): Promise<void>;
   isConnected(): boolean;
-}): Promise<void> {
+}, options?: { skipClose?: boolean }): Promise<void> {
+  if (options?.skipClose) return;
   if (browser.isConnected()) await browser.close();
 }
 

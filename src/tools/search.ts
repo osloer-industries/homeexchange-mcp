@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { api, z, zodTool, type Tool, type ToolArgs } from './tool-common';
+import { listMyHomesArgsSchema, normalizeMyHomesResponse } from './my-homes';
+import { api, z, zodTool, type Tool } from './tool-common';
 
 const searchArgsSchema = z.object({
   adults: z.number().optional(),
@@ -46,7 +47,11 @@ export const searchTools: Tool[] = [
     'Get personalised home recommendations based on your profile and history.',
     limitArgs,
   ),
-  zodTool('list_my_homes', 'List your own HomeExchange listings.', z.object({})),
+  zodTool(
+    'list_my_homes',
+    'List your own HomeExchange listings in a compact agent-friendly shape (set verbose=true for the raw API payload).',
+    listMyHomesArgsSchema,
+  ),
   zodTool('list_favorites', 'List your saved favourite homes.', limitArgs),
   zodTool('add_favorite', 'Save a home to your favourites.', homeIdArgs),
   zodTool('remove_favorite', 'Remove a home from your favourites.', homeIdArgs),
@@ -163,7 +168,11 @@ async function geocodeLocation(location: string): Promise<GeocodedLocation> {
   url.searchParams.set('lang', 'en');
   url.searchParams.set('size', '1');
 
-  const response = await fetch(url);
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(
+      Number(process.env['HOMEEXCHANGE_TIMEOUT_MS'] ?? 15_000) || 15_000,
+    ),
+  });
   if (!response.ok) throw new Error(`Could not geocode ${location}.`);
 
   const body = geocodingResponseSchema.parse(await response.json());
@@ -437,23 +446,34 @@ async function checkSavedSearchAlerts(
   return { results };
 }
 
-const handlers: Record<string, (args: Args) => Promise<unknown>> = {
+const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
   search_homes: searchHomes,
   get_home: (args) => api.bff(`/homes/${parseHomeId(args)}`),
   get_home_calendar: (args) => api.get(`/v1/homes/${parseHomeId(args)}/calendar`),
   get_recommendations: (args) => api.bffPost('/search/recommendation', {}, { limit: String(numericParameter(args, 'limit', 8)) }),
-  list_my_homes: () => api.bff('/v1/homes/me'),
-  list_favorites: (args) => api.get('/v2/favorites/me', { 'filters[status]': '1', 'order_by[createdAt]': 'DESC', limit: String(numericParameter(args, 'limit', 20)) }),
-  add_favorite: (args) => api.post('/v2/favorites', { homeId: parseHomeId(args) }),
-  remove_favorite: (args) => api.del(`/v2/favorites/${parseHomeId(args)}`),
+  list_my_homes: async (args) => {
+    const { verbose = false } = listMyHomesArgsSchema.parse(args);
+    const payload = await api.bff('/v1/homes/me');
+    return normalizeMyHomesResponse(payload, verbose);
+  },
+  list_favorites: (args) => api.bff('/favorites', {
+    page: '1',
+    limit: String(numericParameter(args, 'limit', 20)),
+    format: 'full',
+  }),
+  add_favorite: (args) => api.bffPost('/favorites', { home_id: Number(parseHomeId(args)) }),
+  remove_favorite: (args) => api.bffDel(`/favorites/${parseHomeId(args)}`),
   list_saved_searches: (args) => api.bff('/search/saved-searches', { limit: String(numericParameter(args, 'limit', 100)) }),
 };
 
-export async function handleSearch(name: string, args: ToolArgs): Promise<unknown> {
+export async function handleSearch(name: string, args: Args | Record<string, unknown> = {}): Promise<unknown> {
   if (name === 'check_saved_search_alerts') {
     return checkSavedSearchAlerts(savedSearchAlertArgsSchema.parse(args));
   }
   const handler = handlers[name];
   if (!handler) throw new Error(`Unknown search tool: ${name}`);
+  if (name === 'list_my_homes') {
+    return handler(listMyHomesArgsSchema.parse(args));
+  }
   return handler(searchArgsSchema.parse(args));
 }

@@ -1,7 +1,9 @@
-import * as path from 'node:path';
 import { chromium, type Browser } from 'playwright';
+import { loadOptionalDotEnv } from '../../env';
+import { resolveSessionPath } from '../../session';
 
-export const defaultSessionPath = path.resolve(__dirname, '../session.json');
+loadOptionalDotEnv();
+export const defaultSessionPath = resolveSessionPath();
 export const interactiveViewport = { width: 1440, height: 900 } as const;
 
 export function interactiveContextInit(): { viewport: typeof interactiveViewport } {

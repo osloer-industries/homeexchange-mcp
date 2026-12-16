@@ -6,6 +6,7 @@ import { handleSearch, savedSearchSnapshotPath, searchTools } from './search';
 
 const apiMock = vi.hoisted(() => ({
   bff: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  bffDel: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   bffPost: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   del: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   get: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -90,6 +91,7 @@ describe('search tools', () => {
     vi.clearAllMocks();
     delete process.env['HOMEEXCHANGE_GEOCODING_TOKEN'];
     apiMock.bff.mockResolvedValue({ ok: true });
+    apiMock.bffDel.mockResolvedValue({ ok: true });
     apiMock.bffPost.mockResolvedValue({ results: [] });
     apiMock.del.mockResolvedValue({ ok: true });
     apiMock.get.mockResolvedValue({ ok: true });
@@ -200,6 +202,8 @@ describe('search tools', () => {
     await handleSearch('get_home_calendar', { home_id: '2' });
     await handleSearch('get_recommendations', {});
     await handleSearch('list_my_homes', {});
+    apiMock.bff.mockResolvedValueOnce([{ id: 1, status: 5 }]);
+    await expect(handleSearch('list_my_homes', { verbose: true })).resolves.toEqual([{ id: 1, status: 5 }]);
     await handleSearch('list_favorites', {});
     await handleSearch('add_favorite', { home_id: '3' });
     await handleSearch('remove_favorite', { home_id: '4' });
@@ -209,11 +213,11 @@ describe('search tools', () => {
     expect(apiMock.get).toHaveBeenNthCalledWith(1, '/v1/homes/2/calendar');
     expect(apiMock.bffPost).toHaveBeenCalledWith('/search/recommendation', {}, { limit: '8' });
     expect(apiMock.bff).toHaveBeenCalledWith('/v1/homes/me');
-    expect(apiMock.get).toHaveBeenNthCalledWith(2, '/v2/favorites/me', {
-      'filters[status]': '1', 'order_by[createdAt]': 'DESC', limit: '20',
+    expect(apiMock.bff).toHaveBeenCalledWith('/favorites', {
+      page: '1', limit: '20', format: 'full',
     });
-    expect(apiMock.post).toHaveBeenCalledWith('/v2/favorites', { homeId: '3' });
-    expect(apiMock.del).toHaveBeenCalledWith('/v2/favorites/4');
+    expect(apiMock.bffPost).toHaveBeenCalledWith('/favorites', { home_id: 3 });
+    expect(apiMock.bffDel).toHaveBeenCalledWith('/favorites/4');
     expect(apiMock.bff).toHaveBeenCalledWith(BFF_SAVED_SEARCHES, { limit: '100' });
   });
 

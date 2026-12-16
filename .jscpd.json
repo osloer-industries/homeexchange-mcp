@@ -1,6 +1,12 @@
 {
   "absolute": true,
-  "format": ["markdown", "yaml", "bash"],
+  "format": [
+    "typescript",
+    "javascript",
+    "markdown",
+    "yaml",
+    "bash"
+  ],
   "ignore": [
     "**/node_modules/**",
     "**/dist/**",
@@ -12,14 +18,17 @@
   "minTokens": 70,
   "mode": "strict",
   "path": [
+    "src",
+    "scripts",
+    "packages",
     "docs",
     "AGENTS.md",
     "README.md",
-    "CHANGELOG.md",
     "packages/eslint-sonarjs/README.md",
-    ".github/workflows",
-    "scripts"
+    ".github/workflows"
   ],
-  "reporters": ["console"],
+  "reporters": [
+    "console"
+  ],
   "threshold": 0
 }

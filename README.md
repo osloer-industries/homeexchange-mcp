@@ -46,7 +46,7 @@ Once connected, ask your AI client things like:
        │
   Browser opens → you log in once
        │
-  session.json  (token + cookies, stays local)
+  session file  (token + cookies, stays local — see configuration below)
        │
   npm run mcp
        │
@@ -74,6 +74,7 @@ Auth is captured once via your real browser session — no credentials stored in
 
 ```bash
 npm install
+npm run build
 npx playwright install chromium
 ```
 
@@ -83,13 +84,36 @@ npx playwright install chromium
 npm run login
 ```
 
-A browser opens. Log in to HomeExchange, then press **Ctrl+C**. Your session is saved locally to `session.json` (git-ignored).
+A browser opens. Log in to HomeExchange, then press **Enter** in the terminal (or close the browser window). The session is saved to the resolved session path (by default `session.json` in the repo if it already exists, otherwise `~/.config/homeexchange-mcp/session.json`). Files are written mode `0600`.
 
-> Tokens expire after a few days. Re-run `npm run login` when tools start returning 401s.
+**Attach to your own browser (password manager / CDP):**
 
-### Optional location search configuration
+```bash
+# Start Chrome or Chromium with remote debugging, sign in to HomeExchange there, then:
+npm run login -- --cdp-url http://127.0.0.1:9222
+```
 
-Searching homes by a place name needs a personal geocoding token to resolve that name to a HomeExchange search location. Use `.env.example` as a reference, then export `HOMEEXCHANGE_GEOCODING_TOKEN` before starting the MCP server. Keep the token out of version control.
+The attach flow leaves your browser running when it finishes.
+
+**Import Playwright storage state:**
+
+```bash
+npm run login -- --storage-state /path/to/storage-state.json
+```
+
+> Tokens expire after a few days. Re-run `npm run login` when tools start returning 401s. The MCP server reloads the session file when it changes (no connector restart).
+
+### Configuration
+
+| Variable | Purpose |
+|----------|---------|
+| `HOMEEXCHANGE_SESSION_PATH` | Override session file location |
+| (migration) | Upgrades copy `dist/adapters/session.json` to the XDG path automatically when present |
+| `HOMEEXCHANGE_TIMEOUT_MS` | Upstream HTTP timeout (default `15000`) |
+| `HOMEEXCHANGE_MIN_INTERVAL_MS` | Minimum gap between upstream requests (default `0`) |
+| `HOMEEXCHANGE_GEOCODING_TOKEN` | Personal geocoding token for `search_homes` with `location` |
+
+When running `node dist/mcp.js` from this repo, a `.env` file in the package root is loaded automatically (see `.env.example`). MCP clients do not read `.env`; set variables in the client's `env` block (example below).
 
 ### 3. Start the MCP server
 
@@ -138,18 +162,22 @@ Works with any MCP client that supports stdio transport.
 {
   "mcpServers": {
     "homeexchange": {
-      "command": "npx",
-      "args": ["ts-node", "src/mcp.ts"],
-      "cwd": "/path/to/homeexchange-mcp"
+      "command": "node",
+      "args": ["/absolute/path/to/homeexchange-mcp/dist/mcp.js"],
+      "env": {
+        "HOMEEXCHANGE_GEOCODING_TOKEN": "your-personal-token-if-needed"
+      }
     }
   }
 }
 ```
 
+Run `npm run build` after `npm install`. Use `node dist/mcp.js` (not `npm run mcp`) in client configs so stdout stays MCP-clean.
+
 ### Claude Code
 
 ```bash
-claude mcp add homeexchange -- npx ts-node src/mcp.ts
+claude mcp add homeexchange -- node /absolute/path/to/homeexchange-mcp/dist/mcp.js
 ```
 
 ### Cursor
@@ -160,9 +188,11 @@ claude mcp add homeexchange -- npx ts-node src/mcp.ts
 {
   "mcpServers": {
     "homeexchange": {
-      "command": "npx",
-      "args": ["ts-node", "src/mcp.ts"],
-      "cwd": "/path/to/homeexchange-mcp"
+      "command": "node",
+      "args": ["/absolute/path/to/homeexchange-mcp/dist/mcp.js"],
+      "env": {
+        "HOMEEXCHANGE_GEOCODING_TOKEN": "your-personal-token-if-needed"
+      }
     }
   }
 }
@@ -176,7 +206,7 @@ claude mcp add homeexchange -- npx ts-node src/mcp.ts
 {
   "context_servers": {
     "homeexchange": {
-      "command": { "path": "npx", "args": ["ts-node", "src/mcp.ts"] }
+      "command": { "path": "node", "args": ["/absolute/path/to/homeexchange-mcp/dist/mcp.js"] }
     }
   }
 }
@@ -224,7 +254,11 @@ Personalised picks based on your profile and history.
 | `limit` | number | No | `8` | Number of results |
 
 #### `list_my_homes`
-Your own listings. No parameters.
+Your own listings (compact summary by default).
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `verbose` | boolean | No | `false` | Return the raw `/v1/homes/me` payload when `true` |
 
 #### `list_favorites`
 Your saved homes.

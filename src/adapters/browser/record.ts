@@ -6,8 +6,9 @@ import {
   type RecordingResponse,
 } from '../../application/ports/browser';
 import { isHomeExchangeApiUrl } from '../../security';
-import { getUserId } from './login';
-import { defaultSessionPath, interactiveContextInit, launchInteractiveBrowser } from './interactive-session';
+import { getUserId } from './user-id';
+import { defaultRecordSessionPath } from '../../session';
+import { interactiveContextInit, launchInteractiveBrowser } from './interactive-session';
 import { claimExclusiveSave, closeBrowserWhenConnected, writeSessionJson } from './session-json';
 const credentialHeaders = ['authorization', 'x-auth-token', 'x-access-token', 'x-api-key'];
 
@@ -49,7 +50,7 @@ export async function record({
   createPage = createRecorderPage,
   launchBrowser = launchInteractiveBrowser,
   log = console.log,
-  sessionPath = defaultSessionPath,
+  sessionPath = defaultRecordSessionPath(),
   waitForCompletion,
 }: RecordOptions = {}): Promise<void> {
   const browser = await launchBrowser();

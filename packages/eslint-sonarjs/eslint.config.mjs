@@ -3,26 +3,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import tsParser from "@typescript-eslint/parser";
-import tseslint from "@typescript-eslint/eslint-plugin";
 import sonarjs from "eslint-plugin-sonarjs";
 
-import {
-  buildSonarjsJavaScriptFlatRules,
-  buildSonarjsTypeScriptFlatRules,
-} from "./sonarjs-rules.mjs";
+import { buildSonarjsFlatRules } from "./sonarjs-rules.mjs";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const recommended = sonarjs.configs.recommended;
-const sonarTsRules = buildSonarjsTypeScriptFlatRules();
-const sonarJsRules = buildSonarjsJavaScriptFlatRules();
+const sonarRules = buildSonarjsFlatRules();
 
-const tsFiles = ["src/**/*.ts", "scripts/**/*.mts", "scripts/**/*.test.ts"];
+const tsFiles = ["src/**/*.ts", "scripts/**/*.ts", "scripts/**/*.mts"];
 const jsFiles = ["scripts/**/*.mjs", "packages/**/*.mjs"];
-
-const sonarPlugins = {
-  ...recommended.plugins,
-  "@typescript-eslint": tseslint,
-};
 
 export default [
   {
@@ -31,13 +21,13 @@ export default [
   {
     name: "sonarjs/shift-left-ts",
     files: tsFiles,
-    plugins: sonarPlugins,
-    rules: sonarTsRules,
+    plugins: recommended.plugins,
+    rules: sonarRules,
     settings: recommended.settings ?? {},
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        project: ["./tsconfig.json", "./tsconfig.scripts.json"],
+        project: ["./tsconfig.eslint.json"],
         tsconfigRootDir: repoRoot,
       },
     },
@@ -45,8 +35,8 @@ export default [
   {
     name: "sonarjs/shift-left-js",
     files: jsFiles,
-    plugins: sonarPlugins,
-    rules: sonarJsRules,
+    plugins: recommended.plugins,
+    rules: sonarRules,
     settings: recommended.settings ?? {},
     languageOptions: {
       ecmaVersion: "latest",

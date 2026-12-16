@@ -1,6 +1,9 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createRecorderPage, getRequestSummary, getResponseSummary, record } from './record';
+import { defaultRecordSessionPath } from './session';
+import { createMockPlaywrightBrowser } from '../test-support/mock-playwright-browser';
 import { sessionPathIn, withTempDirectory } from '../test-support/session-directory';
 
 describe('record summaries', () => {
@@ -35,6 +38,11 @@ describe('record summaries', () => {
 });
 
 describe('record', () => {
+  it('defaults to session.record.json instead of the login session path', () => {
+    expect(defaultRecordSessionPath()).toMatch(/session\.record\.json$/);
+    expect(defaultRecordSessionPath()).not.toMatch(/[^/]session\.json$/);
+  });
+
   it('stores captured credentials locally without exposing them in logs', async () => {
     let requestListener: ((request: { headers: () => Record<string, string>; method: () => string; url: () => string }) => void) | undefined;
     let responseListener: ((response: { request: () => { url: () => string }; status: () => number }) => void) | undefined;
@@ -60,16 +68,13 @@ describe('record', () => {
       cookies: vi.fn<() => Promise<{ name: string }[]>>().mockResolvedValue([{ name: 'session' }]),
       newPage: (): Promise<never> => Promise.reject(new Error('createPage is injected')),
     };
-    const browser = {
-      close,
-      isConnected: () => true,
-      newContext: vi.fn<() => Promise<typeof context>>().mockResolvedValue(context),
-      on: (_event: 'disconnected', listener: () => void) => { disconnected = listener; },
-    };
+    const browser = createMockPlaywrightBrowser(context, close, (listener) => {
+      disconnected = listener;
+    });
     const log = vi.fn<(message: string) => void>();
 
     await withTempDirectory('homeexchange-record-', async (directory) => {
-      const sessionPath = sessionPathIn(directory);
+      const sessionPath = sessionPathIn(directory).replace('session.json', 'session.record.json');
       await record({
         launchBrowser: () => Promise.resolve(browser),
         createPage: () => Promise.resolve(page),
@@ -117,13 +122,14 @@ describe('record', () => {
     };
 
     await withTempDirectory('homeexchange-record-', async (directory) => {
+      const sessionPath = path.join(directory, 'session.record.json');
       await record({
         launchBrowser: () => Promise.resolve(browser),
         createPage: () => Promise.resolve(page),
-        sessionPath: sessionPathIn(directory),
+        sessionPath,
         waitForCompletion: () => Promise.resolve(),
       });
-      expect(JSON.parse(fs.readFileSync(sessionPathIn(directory), 'utf8'))).toEqual({
+      expect(JSON.parse(fs.readFileSync(sessionPath, 'utf8'))).toEqual({
         cookies: [],
         headers: {},
         userId: null,

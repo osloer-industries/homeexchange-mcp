@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 session.json
+session.record.json
 saved-search-alerts.json
 saved-search-alerts.json.*.tmp
 *.har

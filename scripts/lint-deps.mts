@@ -4,24 +4,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { cruise } from "dependency-cruiser";
 import type { ICruiseOptions, IConfiguration } from "dependency-cruiser";
 
-import { createRequire } from "node:module";
+import { ensureEslintSonarjsDependencies } from "./lint-sonarjs.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-function loadEnsureEslintSonarjsDependencies(): () => string {
-  const requireFromScripts = createRequire(import.meta.url);
-  const moduleValue: unknown = requireFromScripts("./lint-sonarjs.mjs");
-  if (typeof moduleValue !== "object" || moduleValue === null) {
-    throw new Error("lint-sonarjs.mjs did not export a module object");
-  }
-  const ensure = Reflect.get(moduleValue, "ensureEslintSonarjsDependencies");
-  if (typeof ensure !== "function") {
-    throw new Error("lint-sonarjs.mjs is missing ensureEslintSonarjsDependencies");
-  }
-  return ensure;
-}
-
-const ensureEslintSonarjsDependencies = loadEnsureEslintSonarjsDependencies();
 export const depcruiseConfigFileName = ".dependency-cruiser.ts";
 const depcruiseConfig = join(repoRoot, depcruiseConfigFileName);
 
