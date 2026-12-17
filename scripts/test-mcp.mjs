@@ -26,6 +26,10 @@ const expectedTools = new Set([
   'get_user_profile',
   'get_user_achievements',
   'get_user_ratings',
+  'list_my_exchanges',
+  'get_conversation_stats',
+  'search_conversations',
+  'get_home_calendars',
 ]);
 
 if (!existsSync(serverPath)) {
@@ -133,7 +137,7 @@ try {
     if (result.isError) throw new Error('The read-only account check was rejected.');
     console.log('Local MCP protocol check and read-only account check passed.');
   } else {
-    console.log('Local MCP protocol check passed. All 20 tools are available.');
+    console.log('Local MCP protocol check passed. All 24 tools are available.');
   }
   stop(0);
 } catch (error) {
