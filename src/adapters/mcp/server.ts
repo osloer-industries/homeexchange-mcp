@@ -6,14 +6,16 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
+import { accountTools, handleAccount } from '../../tools/account';
 import { searchTools, handleSearch } from '../../tools/search';
 import { messagingTools, handleMessaging } from '../../tools/messaging';
 import { userTools, handleUser } from '../../tools/user';
 
-export const allTools = [...searchTools, ...messagingTools, ...userTools];
+export const allTools = [...searchTools, ...messagingTools, ...userTools, ...accountTools];
 const SEARCH_NAMES = new Set(searchTools.map((t) => t.name));
 const MESSAGING_NAMES = new Set(messagingTools.map((t) => t.name));
 const USER_NAMES = new Set(userTools.map((t) => t.name));
+const ACCOUNT_NAMES = new Set(accountTools.map((t) => t.name));
 
 const argsSchema = z.record(z.string(), z.unknown());
 
@@ -34,6 +36,8 @@ export async function handleToolCall(
       result = await handleMessaging(name, args);
     } else if (USER_NAMES.has(name)) {
       result = await handleUser(name, args);
+    } else if (ACCOUNT_NAMES.has(name)) {
+      result = await handleAccount(name, args);
     } else {
       throw new Error(`Unknown tool: ${name}`);
     }
@@ -70,7 +74,10 @@ export function createServer(): McpServer {
   for (const tool of allTools) {
     server.registerTool(
       tool.name,
-      { description: tool.description ?? tool.name },
+      {
+        description: tool.description ?? tool.name,
+        ...(tool.annotations ? { annotations: tool.annotations } : {}),
+      },
       toolHandler(tool.name),
     );
   }
