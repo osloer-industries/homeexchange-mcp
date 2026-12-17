@@ -218,18 +218,45 @@ claude mcp add homeexchange -- node /absolute/path/to/homeexchange-mcp/dist/mcp.
 ### 🔍 Search & discovery
 
 #### `search_homes`
-Search listings by location, dates, guests, and exchange type.
+Search listings by location, dates, guests, exchange type, and the same extended filters as the site search UI. Returns **compact** listings (beds, responsiveness, ratings, GuestPoints — no host names/photos). Set `verbose=true` for the raw BFF JSON. The legacy response header is off by default; set `legacy_response=true` if you need the older shape.
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| `location` | string | No | — | City, region, or country |
-| `checkin` | string | No | — | `YYYY-MM-DD` |
+| `location` | string | No | — | City, region, or country (requires `HOMEEXCHANGE_GEOCODING_TOKEN`) |
+| `checkin` | string | No | — | `YYYY-MM-DD` (both dates required to filter) |
 | `checkout` | string | No | — | `YYYY-MM-DD` |
-| `guests` | number | No | — | Number of guests |
-| `exchange_type` | string | No | — | `GuestPoints` · `simultaneous` · `non_simultaneous` |
+| `guests` | number | No | `2` adults | Shorthand for adult count when `adults` is omitted |
+| `adults` | number | No | `2` | Adult guests |
+| `children` | number | No | `0` | Child guests |
+| `exchange_type` | string | No | — | `GuestPoints` · `simultaneous` · `non_simultaneous` · `reciprocal` |
 | `home_type` | string | No | — | `house` · `apartment` · `other` |
-| `limit` | number | No | `20` | Results per page (max 36) |
+| `limit` | number | No | `20` | Page size (1–200) |
 | `offset` | number | No | `0` | Pagination offset |
+| `verbose` | boolean | No | `false` | Raw BFF payload |
+| `legacy_response` | boolean | No | `false` | Send `X-LEGACY-RESPONSE: true` |
+| `bedrooms` | number | No | — | Minimum bedrooms |
+| `bathrooms` | number | No | — | Minimum bathrooms |
+| `beds` | object | No | — | Bed counts: `{ adults?, children?, babies? }` (not guest headcount) |
+| `exclude_temporary_beds` | boolean | No | — | `filters: no-bed-up` |
+| `guestpoints_min` / `guestpoints_max` | number | No | — | GuestPoints per night range |
+| `verified_only` | boolean | No | — | `filters: home-verified` |
+| `responsive_hosts_only` | boolean | No | — | `filters: response-rate-above-threshold` |
+| `amenities` | string[] | No | — | Amenity slugs |
+| `surroundings` | string[] | No | — | Surrounding tags (`surrounding` in BFF) |
+| `points_of_interest` | string[] | No | — | POI slugs |
+| `private_room` | boolean | No | — | Private room vs entire place |
+| `primary_residence` | boolean | No | — | Primary residence only |
+| `favorites_only` | boolean | No | — | Your favourites only |
+| `they_love_my_home` | boolean | No | — | `filters: favouring-my-homes` |
+| `reverse_search` | boolean | No | — | Reverse search |
+| `preferred_destination` | string | No | — | With reverse search |
+| `collection` | boolean | No | — | Luxury collection (`luxury`) |
+| `groups` | string[] | No | — | Group filter |
+| `exclude_animals` | boolean | No | — | Exclude homes with animals |
+| `pets_to_care_for` | boolean | No | — | Pets to care for |
+| `professional_cleaning` | boolean | No | — | Professional cleaner |
+| `eco_level` | number | No | — | Eco level |
+| `sort` | string | No | — | `relevance` · `newest` · `most_recent_availabilities` |
 
 #### `get_home`
 Full details for a listing.
