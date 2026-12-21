@@ -14,6 +14,6 @@ concurrency:
 
 jobs:
   release-please:
-    uses: osloer-industries/.github/.github/workflows/release-please.yml@04a632900cfec5c54a6d1b92d0e20a3b15d9b1cd # v0.1.14
+    uses: osloer-industries/.github/.github/workflows/release-please.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
     secrets:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
