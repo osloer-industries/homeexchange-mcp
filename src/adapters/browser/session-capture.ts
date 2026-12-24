@@ -12,11 +12,32 @@ import { waitForAuthenticatedSession } from './wait-authenticated-session';
 export type SessionCaptureOptions = {
   headlessLogin?: () => Promise<void>;
   log?: (message: string) => void;
+  requireAuthenticatedSave?: boolean;
   sessionPath: string;
   skipCloseOnSave?: boolean;
   storageImport?: boolean;
   waitForSave?: (save: () => Promise<void>) => Promise<void>;
 };
+
+function isAuthenticatedCaptureState(state: {
+  token: string | null;
+  userId: string | null;
+  cookieCount: number;
+}): boolean {
+  return Boolean(state.token && state.userId && state.cookieCount > 0);
+}
+
+function readSessionCaptureAuthState(state: SessionCaptureMutableState): {
+  token: string | null;
+  userId: string | null;
+  cookieCount: number;
+} {
+  return {
+    token: state.token,
+    userId: state.userId,
+    cookieCount: state.cookies.length,
+  };
+}
 
 export async function captureSessionFromPage(
   browser: Browser<LoginPage, SessionCookie>,
@@ -24,6 +45,7 @@ export async function captureSessionFromPage(
   page: LoginPage,
   {
     log = console.log,
+    requireAuthenticatedSave = false,
     sessionPath,
     skipCloseOnSave = false,
     storageImport = false,
@@ -54,6 +76,10 @@ export async function captureSessionFromPage(
     if (!claimExclusiveSave(saving)) return;
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     await refreshCookies();
+    if (requireAuthenticatedSave && !isAuthenticatedCaptureState(readAuthState())) {
+      saving.active = false;
+      return;
+    }
     writeSessionJson(sessionPath, {
       token: state.token,
       cookies: state.cookies,
@@ -75,6 +101,8 @@ export async function captureSessionFromPage(
     })();
   };
 
+  const readAuthState = () => readSessionCaptureAuthState(state);
+
   bindSessionCaptureListeners(page, state, scheduleAutoSave);
   browser.on('disconnected', () => { void save(); });
 
@@ -82,12 +110,6 @@ export async function captureSessionFromPage(
   await page.goto('https://www.homeexchange.com');
   await refreshCookies();
   const cookieRefresh = setInterval(() => { void refreshCookies(); }, 1_000);
-
-  const readAuthState = () => ({
-    token: state.token,
-    userId: state.userId,
-    cookieCount: state.cookies.length,
-  });
 
   try {
     await completeSessionCapture({
