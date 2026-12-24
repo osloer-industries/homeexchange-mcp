@@ -132,10 +132,11 @@ Dependabot `ci(deps)` / `osloer-reusables`).
 
 | Workflow | Purpose |
 | --- | --- |
-| `CI` | Org reusables: workflow-security, Quality (`check`), org-reusable doc sync, CodeQL, Sonar **Analyze** + PR-only zero-open-issues, and aggregate **`ci-passed`** |
+| `CI` | Org reusables: ci-paths-scope, workflow-security, agent-files-guard, Quality (`check`), org-reusable doc sync, CodeQL, Sonar **Analyze** + PR-only zero-open-issues, and aggregate **`ci-passed`** |
 | `Dependency review` | Org reusable; high-severity dependency changes on pull requests |
 | `Pull request title` | Org reusable semantic PR title |
-| `Release` | Org reusable Release Please (`RELEASE_TOKEN`) |
+| `Release` | Org reusable Release Please (osloer-reviewer app + environment) |
+| `Auto-merge` | Scheduled Dependabot / Release Please patch-minor auto-merge via osloer-reviewer |
 
 Do not add workflow-level `actions: read` on `CI` (Sonar rule `githubactions:S8264`);
 the `workflow-security` job grants `actions: read` at job scope only.

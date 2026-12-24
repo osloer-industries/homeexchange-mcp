@@ -6,6 +6,7 @@ const toolMocks = vi.hoisted(() => ({
   handleSearch: vi.fn<(name: string, args: unknown) => Promise<unknown>>(),
   handleMessaging: vi.fn<(name: string, args: unknown) => Promise<unknown>>(),
   handleUser: vi.fn<(name: string, args: unknown) => Promise<unknown>>(),
+  handleAccount: vi.fn<(name: string, args: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock('./tools/search', () => ({
@@ -19,6 +20,10 @@ vi.mock('./tools/messaging', () => ({
 vi.mock('./tools/user', () => ({
   userTools: [{ name: 'user', description: 'User', inputSchema: { type: 'object' } }],
   handleUser: toolMocks.handleUser,
+}));
+vi.mock('./tools/account', () => ({
+  accountTools: [{ name: 'account', description: 'Account', inputSchema: { type: 'object' } }],
+  handleAccount: toolMocks.handleAccount,
 }));
 
 import {
@@ -36,6 +41,7 @@ describe('MCP server', () => {
     toolMocks.handleSearch.mockResolvedValue({ source: 'search' });
     toolMocks.handleMessaging.mockResolvedValue({ source: 'messaging' });
     toolMocks.handleUser.mockResolvedValue({ source: 'user' });
+    toolMocks.handleAccount.mockResolvedValue({ source: 'account' });
   });
 
   afterEach(() => {
@@ -43,7 +49,7 @@ describe('MCP server', () => {
   });
 
   it('lists tools from every category', () => {
-    expect(allTools.map((tool) => tool.name)).toEqual(['search', 'message', 'user']);
+    expect(allTools.map((tool) => tool.name)).toEqual(['search', 'message', 'user', 'account']);
     expect(listTools()).toEqual({ tools: allTools });
   });
 
@@ -51,6 +57,7 @@ describe('MCP server', () => {
     ['search', 'handleSearch', 'search'],
     ['message', 'handleMessaging', 'messaging'],
     ['user', 'handleUser', 'user'],
+    ['account', 'handleAccount', 'account'],
   ] as const)('dispatches %s tools through %s', async (name, handler, source) => {
     const args = { value: 1 };
 

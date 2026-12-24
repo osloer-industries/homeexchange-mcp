@@ -28,13 +28,14 @@ Once connected, ask your AI client things like:
 - *"What homes have I favourited?"*
 - *"Show the availability calendar for home 1950607"*
 
-**20 tools across three categories:**
+**28 tools across four categories:**
 
 | Category | Tools |
 |----------|-------|
-| 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` |
+| 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` · `list_wishlists` · `get_saved_search_homes` · `list_they_love_my_home_folders` · `list_they_love_my_home_counts` · `list_homes_that_favorited_mine` |
 | 💬 **Messaging** | `list_conversations` · `get_conversation` · `get_messages` · `get_exchange_request` · `send_message` · `start_conversation` · `pre_approve_exchange` · `archive_conversation` |
-| 👤 **Users** | `get_user_profile` · `get_user_ratings` · `get_user_achievements` |
+| 👤 **Users** | `get_user_profile` · `get_user_ratings` · `get_user_achievements` · `get_user_response_time` |
+| 🏠 **Account** | `get_guestpoints_balance` · `get_dashboard_banner` |
 
 ---
 
@@ -53,9 +54,9 @@ Once connected, ask your AI client things like:
        │
   ┌────┴──────────────────────────────┐
   │                 │                 │
-  search &       messaging          users
-  discovery      (8 tools)        (3 tools)
-  (9 tools)          │                │
+  search &       messaging          users          account
+  discovery      (8 tools)        (4 tools)      (2 tools)
+  (14 tools)         │                │              │
        │             └────────┬───────┘
        └────────────────┘
                  │
@@ -287,11 +288,14 @@ Your own listings (compact summary by default).
 | `verbose` | boolean | No | `false` | Return the raw `/v1/homes/me` payload when `true` |
 
 #### `list_favorites`
-Your saved homes.
+Your saved homes (compact summaries with wishlist/folder references).
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `limit` | number | No | `20` | Number of results |
+| `page` | number | No | `1` | Page number |
+| `wishlist_id` | string | No | — | Filter to a favorite folder when supported |
+| `verbose` | boolean | No | `false` | Return the raw BFF payload when `true` |
 
 #### `add_favorite`
 Save a home to your favourites.
@@ -474,7 +478,7 @@ Branch protection should require only the aggregate **`ci-passed`** check on the
 
 Release Please collects conventional commits on `main` into a release pull request. A maintainer reviews that pull request and merges it when the project is ready to publish. Merging it updates `CHANGELOG.md`, `package.json`, and `package-lock.json`, then creates the version tag and GitHub Release.
 
-Before `1.0.0`, `feat:` and breaking changes increase the minor version, while `fix:`, `perf:`, and `revert:` increase the patch version. The release workflow consumes the organization Actions secret named `RELEASE_TOKEN` so its pull requests receive the normal required CI checks. Organization administrators must include this repository in the secret's selected-repository access policy. The underlying credential needs permission to write contents and pull requests, and an expiration that complies with organization policy.
+Before `1.0.0`, `feat:` and breaking changes increase the minor version, while `fix:`, `perf:`, and `revert:` increase the patch version. Release Please runs through the org osloer-reviewer GitHub App: repository variable `OSLOER_RELEASE_APP_ID` and environment secret `RELEASE_APP_PRIVATE_KEY` on the **`osloer-reviewer`** GitHub Environment (`main` only). That lets release pull requests receive normal required CI checks and scheduled auto-merge for patch/minor bumps. See [docs/consuming-org-reusables.md](docs/consuming-org-reusables.md).
 
 Pull request titles are validated against the Conventional Commits format. Squash merges use the validated title as the commit subject so Release Please can calculate the correct version and changelog entry.
 
