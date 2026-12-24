@@ -1,11 +1,9 @@
-import { isHomeExchangeOAuthTokenUrl } from './domain/homeexchange-auth';
+export { isHomeExchangeOAuthTokenUrl } from './domain/homeexchange-auth';
 
 const API_HOSTNAMES = new Set([
   'api.homeexchange.com',
   'bff.homeexchange.com',
 ]);
-
-export { isHomeExchangeOAuthTokenUrl };
 
 export function isHomeExchangeHostname(hostname: string): boolean {
   const normalized = hostname.toLowerCase().replace(/^\./, '');

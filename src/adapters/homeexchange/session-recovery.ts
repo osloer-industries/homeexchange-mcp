@@ -52,11 +52,9 @@ export async function recoverSessionAfterAuthFailure(
     return false;
   }
 
-  if (!envReloginInFlight) {
-    envReloginInFlight = loginFromEnvCredentials(sessionPath).finally(() => {
-      envReloginInFlight = undefined;
-    });
-  }
+  envReloginInFlight ??= loginFromEnvCredentials(sessionPath).finally(() => {
+    envReloginInFlight = undefined;
+  });
 
   try {
     await envReloginInFlight;
