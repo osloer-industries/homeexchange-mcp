@@ -29,6 +29,7 @@ function response(body: string, status = 200): Response {
 
 describe('client session reload', () => {
   beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
     invalidateSessionCache();
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(response(JSON.stringify({ ok: true })));
@@ -46,8 +47,9 @@ describe('client session reload', () => {
       await expect(api.get(USERS_ME_PATH)).resolves.toEqual({ ok: true });
 
       fs.writeFileSync(activeSessionPath, '{ not valid json', 'utf8');
+      // Force a new mtime so loadSession() re-reads instead of returning the cached session.
       const touchedAt = Date.now() / 1000;
-      fs.utimesSync(activeSessionPath, touchedAt, touchedAt);
+      fs.utimesSync(activeSessionPath, touchedAt, touchedAt + 1);
 
       const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(InvalidSessionError);
