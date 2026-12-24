@@ -1,8 +1,9 @@
-import { chromium, type Browser } from 'playwright';
+import type { Browser, LoginPage, SessionCookie } from '../../application/ports/browser';
 import { launchInteractiveBrowser } from './interactive-session';
 
 export type LoginLaunchOptions = {
   cdpUrl?: string;
+  fromEnv?: boolean;
   storageStatePath?: string;
 };
 
@@ -11,6 +12,10 @@ export function parseLoginArgv(argv: string[]): LoginLaunchOptions {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const next = argv[index + 1];
+    if (arg === '--from-env') {
+      options.fromEnv = true;
+      continue;
+    }
     if (arg === '--cdp-url' && next) {
       options.cdpUrl = next;
       index += 1;
@@ -26,11 +31,7 @@ export function parseLoginArgv(argv: string[]): LoginLaunchOptions {
 
 export function createLoginBrowserLauncher(
   options: LoginLaunchOptions,
-): () => Promise<Browser> {
-  if (options.cdpUrl) {
-    const cdpUrl = options.cdpUrl;
-    return () => chromium.connectOverCDP(cdpUrl);
-  }
+): () => Promise<Browser<LoginPage, SessionCookie>> {
   if (options.storageStatePath) {
     return launchInteractiveBrowser;
   }

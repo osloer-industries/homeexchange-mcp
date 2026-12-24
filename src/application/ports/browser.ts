@@ -4,14 +4,22 @@ export interface SessionCookie {
   value: string;
 }
 
-interface LoginRequest {
+export interface LoginRequest {
   headers(): Record<string, string | undefined>;
+  postData?(): string | null;
+  url(): string;
+}
+
+export interface LoginResponse {
+  json(): Promise<unknown>;
+  request(): LoginRequest;
   url(): string;
 }
 
 export interface LoginPage {
   goto(url: string): Promise<unknown>;
   on(event: 'request', listener: (request: LoginRequest) => void): void;
+  onResponse?(listener: (response: LoginResponse) => void): void;
 }
 
 export interface RecordingRequest extends LoginRequest {

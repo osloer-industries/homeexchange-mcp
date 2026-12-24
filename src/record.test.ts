@@ -9,10 +9,10 @@ import { sessionPathIn, withTempDirectory } from '../test-support/session-direct
 describe('record summaries', () => {
   it('keeps API paths but drops query strings and non-API hosts', () => {
     expect(getRequestSummary({
-      headers: () => ({}), method: () => 'GET', url: () => 'https://api.homeexchange.com/v1/search?member=private',
+      headers: () => ({}), method: () => 'GET', postData: () => null, url: () => 'https://api.homeexchange.com/v1/search?member=private',
     })).toBe('GET /v1/search');
     expect(getRequestSummary({
-      headers: () => ({}), method: () => 'GET', url: () => 'https://www.homeexchange.com/profile/1',
+      headers: () => ({}), method: () => 'GET', postData: () => null, url: () => 'https://www.homeexchange.com/profile/1',
     })).toBeNull();
     expect(getResponseSummary({
       request: () => ({ url: () => 'https://bff.homeexchange.com/api/me?token=secret' }), status: () => 200,
@@ -22,7 +22,7 @@ describe('record summaries', () => {
   it('adapts browser events to explicit recording callbacks', async () => {
     class RawPage {
       async goto(): Promise<void> {}
-      on(_event: 'request', _listener: (request: { headers: () => Record<string, string>; method: () => string; url: () => string }) => void): void;
+      on(_event: 'request', _listener: (request: { headers: () => Record<string, string>; method: () => string; postData: () => string | null; url: () => string }) => void): void;
       on(_event: 'response', _listener: (response: { request: () => { url: () => string }; status: () => number }) => void): void;
       on(_event: string, _listener: unknown): void {}
     }
@@ -44,7 +44,7 @@ describe('record', () => {
   });
 
   it('stores captured credentials locally without exposing them in logs', async () => {
-    let requestListener: ((request: { headers: () => Record<string, string>; method: () => string; url: () => string }) => void) | undefined;
+    let requestListener: ((request: { headers: () => Record<string, string>; method: () => string; postData: () => string | null; url: () => string }) => void) | undefined;
     let responseListener: ((response: { request: () => { url: () => string }; status: () => number }) => void) | undefined;
     let disconnected: (() => void) | undefined;
     const close = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -53,6 +53,7 @@ describe('record', () => {
         requestListener?.({
           headers: () => ({ authorization: 'Bearer local-secret' }),
           method: () => 'POST',
+          postData: () => null,
           url: () => 'https://api.homeexchange.com/api/users/123?member=private',
         });
         responseListener?.({
@@ -98,10 +99,10 @@ describe('record', () => {
   });
 
   it('ignores non-API traffic and does not close an already disconnected browser', async () => {
-    let requestListener: ((request: { headers: () => Record<string, string>; method: () => string; url: () => string }) => void) | undefined;
+    let requestListener: ((request: { headers: () => Record<string, string>; method: () => string; postData: () => string | null; url: () => string }) => void) | undefined;
     let responseListener: ((response: { request: () => { url: () => string }; status: () => number }) => void) | undefined;
     const fireRecordedEvents = (): Promise<void> => {
-      requestListener?.({ headers: () => ({}), method: () => 'GET', url: () => 'https://example.com/ignore' });
+      requestListener?.({ headers: () => ({}), method: () => 'GET', postData: () => null, url: () => 'https://example.com/ignore' });
       responseListener?.({ request: () => ({ url: () => 'https://example.com/ignore' }), status: () => 200 });
       return Promise.resolve();
     };

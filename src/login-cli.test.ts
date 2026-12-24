@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { loginOverCdp, loginFromStorageState, login } = vi.hoisted(() => ({
+const { loginOverCdp, loginFromStorageState, loginFromEnvCredentials, login } = vi.hoisted(() => ({
   loginOverCdp: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   loginFromStorageState: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  loginFromEnvCredentials: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   login: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
@@ -11,6 +12,8 @@ vi.mock('./adapters/browser/alternate-login', () => ({
   loginFromStorageState,
 }));
 
+vi.mock('./adapters/browser/headless-env-login', () => ({ loginFromEnvCredentials }));
+
 vi.mock('./adapters/browser/login', () => ({ login }));
 
 import { loginFromArgv } from './login-cli';
@@ -18,6 +21,12 @@ import { loginFromArgv } from './login-cli';
 describe('loginFromArgv', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('routes --from-env headless logins', async () => {
+    await loginFromArgv(['--from-env']);
+    expect(loginFromEnvCredentials).toHaveBeenCalledOnce();
+    expect(login).not.toHaveBeenCalled();
   });
 
   it('routes storage-state imports', async () => {
