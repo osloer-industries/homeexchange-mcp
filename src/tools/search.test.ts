@@ -45,6 +45,11 @@ describe('search tools', () => {
       .toMatchObject({ guests: expect.any(Object), adults: expect.any(Object), children: expect.any(Object) });
   });
 
+  it('does not expose the removed home_id parameter', () => {
+    expect(searchTools.find((tool) => tool.name === SEARCH_HOMES)?.inputSchema.properties)
+      .not.toHaveProperty('home_id');
+  });
+
   it('does not send an incomplete date range', async () => {
     await handleSearch(SEARCH_HOMES, { checkin: CHECKIN_AUG_2026 });
     expect(apiMock.bffPost).toHaveBeenCalledWith(
@@ -55,7 +60,7 @@ describe('search tools', () => {
     );
   });
 
-  it('uses the current BFF request shape and required headers', async () => {
+  it('uses the current BFF request shape and omits the legacy header by default', async () => {
     await handleSearch(SEARCH_HOMES, {
       checkin: CHECKIN_AUG_2026, checkout: '2026-08-22', guests: 3,
       exchange_type: 'GuestPoints', home_type: 'apartment', limit: 999, offset: -2,
@@ -67,9 +72,29 @@ describe('search tools', () => {
         guests: { adults: 3, children: 0 },
         exchangeTypes: ['GuestPoints'], homeTypes: ['apartment'],
       },
-    }, { limit: '200', offset: '0' }, {
-      'X-SEARCH-API-VERSION': 'v2', 'X-LEGACY-RESPONSE': 'true',
+    }, { limit: '200', offset: '0' }, { 'X-SEARCH-API-VERSION': 'v2' });
+  });
+
+  it('returns compact search listings by default', async () => {
+    apiMock.bffPost.mockResolvedValue({
+      results: [{
+        id: 9,
+        title: 'Test',
+        capacity: 2,
+        gpPerNight: 5,
+        user: { first_name: 'private', reactivityLevel: 2 },
+      }],
     });
+    const result = await handleSearch(SEARCH_HOMES, {});
+    expect(result).toMatchObject({
+      homes: [{
+        id: '9',
+        title: 'Test',
+        guestpoints_per_night: 5,
+        host: { reactivity: { code: 2, label: 'average' } },
+      }],
+    });
+    expect(JSON.stringify(result)).not.toContain('private');
   });
 
   it('requires an explicit personal token before geocoding a location', async () => {
@@ -103,7 +128,7 @@ describe('search tools', () => {
     apiMock.bffPost.mockResolvedValue({ results: [{ id: 1, lat: 50.5, lng: 4.5 }, { id: 2, lat: 48, lng: 2 }] });
 
     await expect(handleSearch(SEARCH_HOMES, { location: LOCATION_BRUSSELS, adults: 2, children: 1 }))
-      .resolves.toEqual({ results: [{ id: 1, lat: 50.5, lng: 4.5 }] });
+      .resolves.toMatchObject({ homes: [{ id: '1' }] });
     expect(apiMock.bffPost.mock.calls[0]?.[1]).toMatchObject({
       search_query: { locationId: 'feature-1', provider: 'openstreetmap', guests: { adults: 2, children: 1 } },
     });
@@ -125,8 +150,8 @@ describe('search tools', () => {
       ],
     });
 
-    await expect(handleSearch(SEARCH_HOMES, { location: LOCATION_BRUSSELS })).resolves.toEqual({
-      homes: [{ id: 1, latitude: 50.5, longitude: 4.5 }],
+    await expect(handleSearch(SEARCH_HOMES, { location: LOCATION_BRUSSELS })).resolves.toMatchObject({
+      homes: [{ id: '1' }],
     });
   });
 
