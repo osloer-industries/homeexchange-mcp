@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -21,6 +22,9 @@ concurrency:
 jobs:
   ci-paths-scope:
     uses: osloer-industries/.github/.github/workflows/ci-paths-scope.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    permissions:
+      contents: read
+      pull-requests: read
 
   workflow-security:
     needs: ci-paths-scope
@@ -72,9 +76,6 @@ jobs:
         needs.ci-paths-scope.outputs.product-code-changed == 'true'
       )
     uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
-    permissions:
-      contents: read
-      pull-requests: read
     with:
       coverage-npm-script: coverage:sonar
       timeout-minutes: 20
