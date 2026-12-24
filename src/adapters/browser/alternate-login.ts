@@ -47,6 +47,7 @@ export async function loginFromStorageState(
     const page = await context.newPage();
     await captureSessionFromPage(playwrightBrowserAdapter(launched), context, adaptPlaywrightLoginPage(page), {
       sessionPath,
+      requireAuthenticatedSave: true,
       storageImport: true,
     });
   } finally {

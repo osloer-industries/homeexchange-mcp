@@ -1,5 +1,11 @@
 import type { Page } from 'playwright';
 import type { LoginPage, LoginRequest, LoginResponse } from '../../application/ports/browser';
+import type { HeadlessLoginPage } from './headless-login-steps';
+
+type PlaywrightHeadlessLoginSource = Pick<
+  Page,
+  'getByRole' | 'goto' | 'getByText' | 'locator' | 'url' | 'waitForLoadState' | 'waitForURL'
+>;
 
 export function adaptPlaywrightLoginPage(page: Page): LoginPage {
   return {
@@ -26,6 +32,20 @@ export function adaptPlaywrightLoginPage(page: Page): LoginPage {
           url: () => response.url(),
         });
       });
+    },
+  };
+}
+
+export function adaptPlaywrightHeadlessLoginPage(page: PlaywrightHeadlessLoginSource): HeadlessLoginPage {
+  return {
+    getByRole: (role, options) => page.getByRole(role, options),
+    locator: (selector) => page.locator(selector),
+    waitForURL: (url, options) => page.waitForURL(url, options),
+    waitForLoadState: (state) => page.waitForLoadState(state),
+    getByText: (text) => page.getByText(text),
+    url: () => page.url(),
+    goto: async (url, options) => {
+      await page.goto(url, options);
     },
   };
 }
