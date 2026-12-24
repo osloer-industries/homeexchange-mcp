@@ -80,6 +80,7 @@ describe('endpointTemplateFromUrl', () => {
 
 describe('api client', () => {
   beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
     invalidateSessionCache();
     readSessionFileMock.mockReset();
     readSessionFileMock.mockImplementation(() => mockSession);

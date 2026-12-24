@@ -447,7 +447,7 @@ Branch protection should require only the aggregate **`ci-passed`** check on the
 
 Release Please collects conventional commits on `main` into a release pull request. A maintainer reviews that pull request and merges it when the project is ready to publish. Merging it updates `CHANGELOG.md`, `package.json`, and `package-lock.json`, then creates the version tag and GitHub Release.
 
-Before `1.0.0`, `feat:` and breaking changes increase the minor version, while `fix:`, `perf:`, and `revert:` increase the patch version. The release workflow consumes the organization Actions secret named `RELEASE_TOKEN` so its pull requests receive the normal required CI checks. Organization administrators must include this repository in the secret's selected-repository access policy. The underlying credential needs permission to write contents and pull requests, and an expiration that complies with organization policy.
+Before `1.0.0`, `feat:` and breaking changes increase the minor version, while `fix:`, `perf:`, and `revert:` increase the patch version. Release Please runs through the org osloer-reviewer GitHub App: repository variable `OSLOER_RELEASE_APP_ID` and environment secret `RELEASE_APP_PRIVATE_KEY` on the **`osloer-reviewer`** GitHub Environment (`main` only). That lets release pull requests receive normal required CI checks and scheduled auto-merge for patch/minor bumps. See [docs/consuming-org-reusables.md](docs/consuming-org-reusables.md).
 
 Pull request titles are validated against the Conventional Commits format. Squash merges use the validated title as the commit subject so Release Please can calculate the correct version and changelog entry.
 
