@@ -1,4 +1,13 @@
 import { vi } from 'vitest';
+import { isAuthHomeExchangeLoginUrl } from '../src/adapters/browser/headless-login-steps';
+
+function isTrustedAuthLoginNavigation(url: string): boolean {
+  try {
+    return isAuthHomeExchangeLoginUrl(new URL(url));
+  } catch {
+    return false;
+  }
+}
 
 export function createHeadlessPlaywrightPageStub(options?: {
   onGoto?: (url: string) => void;
@@ -33,7 +42,7 @@ export function createHeadlessPlaywrightPageStub(options?: {
     on: () => undefined,
     goto: vi.fn<(url: string) => Promise<void>>().mockImplementation((url) => {
       options?.onGoto?.(url);
-      if (url.includes('auth.homeexchange.com')) {
+      if (isTrustedAuthLoginNavigation(url)) {
         currentUrl = url;
       }
       return Promise.resolve();
