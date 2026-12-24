@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   ci-paths-scope:
-    uses: osloer-industries/.github/.github/workflows/ci-paths-scope.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/ci-paths-scope.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     permissions:
       contents: read
       pull-requests: read
@@ -31,20 +31,20 @@ jobs:
     if: |
       always() && needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
       needs.ci-paths-scope.outputs.workflows-changed == 'true'
-    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     permissions:
       contents: read
       actions: read
 
   agent-files-guard:
-    uses: osloer-industries/.github/.github/workflows/agent-files-guard.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/agent-files-guard.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     permissions:
       contents: read
 
   quality:
     needs: ci-paths-scope
     if: needs.ci-paths-scope.outputs.run-full-ci == 'true'
-    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     with:
       check-npm-script: check
       fetch-depth: 0
@@ -60,7 +60,7 @@ jobs:
         github.event_name != 'pull_request' ||
         needs.ci-paths-scope.outputs.run-codeql == 'true'
       )
-    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     permissions:
       contents: read
       actions: read
@@ -75,7 +75,7 @@ jobs:
         github.event_name != 'pull_request' ||
         needs.ci-paths-scope.outputs.product-code-changed == 'true'
       )
-    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     with:
       coverage-npm-script: coverage:sonar
       timeout-minutes: 20
@@ -90,7 +90,7 @@ jobs:
     needs:
       - ci-paths-scope
       - sonar-analyze
-    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     with:
       project-key: osloer-industries_homeexchange-mcp
       ce-task-id: ${{ needs.sonar-analyze.outputs.ce-task-id }}
@@ -125,6 +125,6 @@ jobs:
       - sonar-zero-open-issues
       - consuming-org-reusables-doc
     if: always()
-    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     with:
       needs-json: ${{ toJSON(needs) }}
