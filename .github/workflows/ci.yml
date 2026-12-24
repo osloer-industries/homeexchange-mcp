@@ -19,30 +19,59 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ci-paths-scope:
+    uses: osloer-industries/.github/.github/workflows/ci-paths-scope.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+
   workflow-security:
-    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
+    needs: ci-paths-scope
+    if: |
+      always() && needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
+      needs.ci-paths-scope.outputs.workflows-changed == 'true'
+    uses: osloer-industries/.github/.github/workflows/workflow-security.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
     permissions:
       contents: read
       actions: read
 
+  agent-files-guard:
+    uses: osloer-industries/.github/.github/workflows/agent-files-guard.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
+    permissions:
+      contents: read
+
   quality:
-    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
+    needs: ci-paths-scope
+    if: needs.ci-paths-scope.outputs.run-full-ci == 'true'
+    uses: osloer-industries/.github/.github/workflows/node-npm-quality.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
     with:
       check-npm-script: check
       fetch-depth: 0
+      timeout-minutes: 25
       pr-pre-check-script: scripts/check-guardrail-changes.ts
       npm-prefixes-json: '["packages/eslint-sonarjs"]'
 
   codeql:
-    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
+    needs: ci-paths-scope
+    if: |
+      needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
+      (
+        github.event_name != 'pull_request' ||
+        needs.ci-paths-scope.outputs.run-codeql == 'true'
+      )
+    uses: osloer-industries/.github/.github/workflows/codeql-javascript-typescript.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
     permissions:
       contents: read
       actions: read
       security-events: write
 
   sonar-analyze:
-    if: github.event_name != 'merge_group'
-    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
+    needs: ci-paths-scope
+    if: |
+      github.event_name != 'merge_group' &&
+      needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
+      (
+        github.event_name != 'pull_request' ||
+        needs.ci-paths-scope.outputs.product-code-changed == 'true'
+      )
+    uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
     permissions:
       contents: read
       pull-requests: read
@@ -53,9 +82,14 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   sonar-zero-open-issues:
-    if: github.event_name == 'pull_request'
-    needs: sonar-analyze
-    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
+    if: |
+      github.event_name == 'pull_request' &&
+      needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
+      needs.ci-paths-scope.outputs.product-code-changed == 'true'
+    needs:
+      - ci-paths-scope
+      - sonar-analyze
+    uses: osloer-industries/.github/.github/workflows/sonarcloud-zero-issues.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
     with:
       project-key: osloer-industries_homeexchange-mcp
       ce-task-id: ${{ needs.sonar-analyze.outputs.ce-task-id }}
@@ -64,6 +98,8 @@ jobs:
 
   consuming-org-reusables-doc:
     name: Org reusable doc sync
+    needs: ci-paths-scope
+    if: needs.ci-paths-scope.outputs.run-full-ci == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -79,13 +115,15 @@ jobs:
   ci-passed:
     name: ci-passed
     needs:
+      - ci-paths-scope
       - workflow-security
+      - agent-files-guard
       - quality
       - codeql
       - sonar-analyze
       - sonar-zero-open-issues
       - consuming-org-reusables-doc
     if: always()
-    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@accb4916d947045222d82f3c94126b187ccebca7 # v0.1.15
+    uses: osloer-industries/.github/.github/workflows/ci-passed.yml@36cc575b5e8d5b64d91b5d1bc7b3f7aead86c6ba # v0.1.18
     with:
       needs-json: ${{ toJSON(needs) }}
