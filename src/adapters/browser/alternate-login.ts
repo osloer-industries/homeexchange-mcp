@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { type Browser, type LoginPage, type SessionCookie } from '../../application/ports/browser';
 import { resolveSessionPath } from '../../session';
 import { defaultSessionPath, interactiveContextInit } from './interactive-session';
+import { adaptPlaywrightLoginPage } from './playwright-login-page';
 import { captureSessionFromPage } from './session-capture';
 
 function playwrightBrowserAdapter(browser: {
@@ -20,11 +21,11 @@ function playwrightBrowserAdapter(browser: {
   };
 }
 
-export async function loginOverCdp(cdpUrl: string, sessionPath = defaultSessionPath): Promise<void> {
+export async function loginOverCdp(cdpUrl: string, sessionPath = defaultSessionPath()): Promise<void> {
   const browser = await chromium.connectOverCDP(cdpUrl);
   const context = browser.contexts()[0] ?? await browser.newContext(interactiveContextInit());
   const page = context.pages()[0] ?? await context.newPage();
-  await captureSessionFromPage(playwrightBrowserAdapter(browser), context, page, {
+  await captureSessionFromPage(playwrightBrowserAdapter(browser), context, adaptPlaywrightLoginPage(page), {
     sessionPath,
     skipCloseOnSave: true,
   });
@@ -44,7 +45,7 @@ export async function loginFromStorageState(
       storageState: storageStatePath,
     });
     const page = await context.newPage();
-    await captureSessionFromPage(playwrightBrowserAdapter(launched), context, page, {
+    await captureSessionFromPage(playwrightBrowserAdapter(launched), context, adaptPlaywrightLoginPage(page), {
       sessionPath,
       storageImport: true,
     });

@@ -101,14 +101,28 @@ The attach flow leaves your browser running when it finishes.
 npm run login -- --storage-state /path/to/storage-state.json
 ```
 
-> Tokens expire after a few days. Re-run `npm run login` when tools start returning 401s. The MCP server reloads the session file when it changes (no connector restart).
+> When a login captures an Auth0 refresh token (`oauth` block in `session.json`), the API client renews expired bearer tokens automatically via `auth.homeexchange.com` before failing. The MCP server reloads `session.json` when it changes (no connector restart). If refresh is unavailable or fails, re-run `npm run login`.
+
+**Headless login from environment variables (unattended agents):**
+
+```bash
+export HOMEEXCHANGE_EMAIL='you@example.com'
+export HOMEEXCHANGE_PASSWORD='your-password'
+npm run login -- --headless
+```
+
+Credentials are read only from the environment for this command. They are never written to `session.json`, logged, or echoed in errors. Captcha, two-factor authentication, or invalid credentials stop headless login with a clear error — use interactive `npm run login` instead.
+
+When `HOMEEXCHANGE_EMAIL` and `HOMEEXCHANGE_PASSWORD` are set, the MCP API client may perform one headless re-login after OAuth refresh fails (once per outage, not in a loop).
 
 ### Configuration
 
 | Variable | Purpose |
 |----------|---------|
 | `HOMEEXCHANGE_SESSION_PATH` | Override session file location |
+| `HOMEEXCHANGE_EMAIL` / `HOMEEXCHANGE_PASSWORD` | Optional headless login (`npm run login -- --headless`) and automatic re-login when refresh fails |
 | (migration) | Upgrades copy `dist/adapters/session.json` to the XDG path automatically when present |
+| (session path) | When both XDG and legacy `dist/adapters/session.json` exist, the XDG file is used so stale adapter copies cannot shadow updates |
 | `HOMEEXCHANGE_TIMEOUT_MS` | Upstream HTTP timeout (default `15000`) |
 | `HOMEEXCHANGE_MIN_INTERVAL_MS` | Minimum gap between upstream requests (default `0`) |
 | `HOMEEXCHANGE_GEOCODING_TOKEN` | Personal geocoding token for `search_homes` with `location` |
