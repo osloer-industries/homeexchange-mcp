@@ -4,6 +4,7 @@ import { writeSessionJson } from '../browser/session-json';
 import { fetchRequestUrl } from '../../../test-support/fetch-url';
 import { sessionPathIn, withTempDirectory } from '../../../test-support/session-directory';
 import { InvalidSessionError, api, invalidateSessionCache } from '../../api';
+import { isHomeExchangeApiUrl } from '../../security';
 
 const { fetchMock } = vi.hoisted(() => ({
   fetchMock: vi.fn<typeof fetch>(),
@@ -23,6 +24,14 @@ vi.mock('../../session', async (importOriginal) => {
 vi.stubGlobal('fetch', fetchMock);
 
 const USERS_ME_PATH = '/v1/users/123';
+
+function isApiHomeExchangeRequest(input: Parameters<typeof fetch>[0]): boolean {
+  try {
+    return isHomeExchangeApiUrl(new URL(fetchRequestUrl(input)));
+  } catch {
+    return false;
+  }
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, statusText: status === 200 ? 'OK' : 'Error' });
@@ -83,7 +92,7 @@ describe('client session handling', () => {
             token_type: 'Bearer',
           }));
         }
-        if (url.includes('api.homeexchange.com')) {
+        if (isApiHomeExchangeRequest(input)) {
           const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
           if (headers.get('authorization') === 'Bearer fresh-access') {
             return Promise.resolve(jsonResponse({ ok: true }));
@@ -94,9 +103,7 @@ describe('client session handling', () => {
       });
 
       await expect(api.get(USERS_ME_PATH)).resolves.toEqual({ ok: true });
-      const apiCalls = fetchMock.mock.calls.filter(([requestUrl]) =>
-        fetchRequestUrl(requestUrl).includes('api.homeexchange.com'),
-      );
+      const apiCalls = fetchMock.mock.calls.filter(([requestUrl]) => isApiHomeExchangeRequest(requestUrl));
       expect(apiCalls).toHaveLength(2);
     });
   });

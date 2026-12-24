@@ -13,7 +13,10 @@ export interface HeadlessLoginPage {
     };
     count(): Promise<number>;
   };
-  waitForURL(url: RegExp, options?: { timeout?: number }): Promise<void>;
+  waitForURL(
+    url: string | RegExp | ((url: URL) => boolean),
+    options?: { timeout?: number },
+  ): Promise<void>;
   waitForLoadState(state?: string): Promise<void>;
   getByText(text: RegExp): {
     first(): { isVisible(): Promise<boolean> };
@@ -27,6 +30,10 @@ export class HeadlessLoginError extends Error {
   }
 }
 
+export function isAuthHomeExchangeLoginUrl(url: URL): boolean {
+  return url.hostname.toLowerCase() === 'auth.homeexchange.com';
+}
+
 export async function submitHeadlessHomeExchangeLogin(
   page: HeadlessLoginPage,
   credentials: { email: string; password: string },
@@ -37,7 +44,7 @@ export async function submitHeadlessHomeExchangeLogin(
   }
 
   try {
-    await page.waitForURL(/auth\.homeexchange\.com/i, { timeout: 45_000 });
+    await page.waitForURL(isAuthHomeExchangeLoginUrl, { timeout: 45_000 });
   } catch {
     // The login form may already be embedded on the current origin.
   }

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { HOMEEXCHANGE_AUTH_TOKEN_URL, isHomeExchangeOAuthTokenUrl } from '../../domain/homeexchange-auth';
 import {
   accessTokenExpiresAtMs,
@@ -5,6 +6,11 @@ import {
   parseOAuthTokenResponse,
 } from '../../domain/oauth-token';
 import { type Session, writeSessionFile } from '../../session';
+
+const oauthRefreshCredentialsSchema = z.object({
+  clientId: z.string().min(1),
+  refreshToken: z.string().min(1),
+});
 
 export class OAuthRefreshError extends Error {
   constructor(message: string) {
@@ -22,7 +28,15 @@ function tokenRefreshUrl(): URL {
 }
 
 export function sessionHasRefreshableOAuth(session: Session): boolean {
-  return Boolean(session.oauth?.refreshToken && session.oauth.clientId);
+  return oauthRefreshCredentialsSchema.safeParse(session.oauth).success;
+}
+
+function parseOAuthRefreshCredentials(session: Session): { clientId: string; refreshToken: string } {
+  const parsed = oauthRefreshCredentialsSchema.safeParse(session.oauth);
+  if (!parsed.success) {
+    throw new OAuthRefreshError('Session file has no OAuth refresh credentials.');
+  }
+  return parsed.data;
 }
 
 export async function refreshOAuthSession(
@@ -30,10 +44,7 @@ export async function refreshOAuthSession(
   session: Session,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Session> {
-  const oauth = session.oauth;
-  if (!oauth?.refreshToken || !oauth.clientId) {
-    throw new OAuthRefreshError('Session file has no OAuth refresh credentials.');
-  }
+  const credentials = parseOAuthRefreshCredentials(session);
 
   const url = tokenRefreshUrl();
   const signal = AbortSignal.timeout(15_000);
@@ -45,8 +56,8 @@ export async function refreshOAuthSession(
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         grant_type: 'refresh_token',
-        client_id: oauth.clientId,
-        refresh_token: oauth.refreshToken,
+        client_id: credentials.clientId,
+        refresh_token: credentials.refreshToken,
       }),
     });
   } catch {
@@ -73,8 +84,8 @@ export async function refreshOAuthSession(
     ...session,
     token: bearerAuthorizationFromTokenResponse(parsed),
     oauth: {
-      clientId: oauth.clientId,
-      refreshToken: parsed.refresh_token ?? oauth.refreshToken,
+      clientId: credentials.clientId,
+      refreshToken: parsed.refresh_token ?? credentials.refreshToken,
       accessTokenExpiresAt: accessTokenExpiresAtMs(parsed.expires_in),
     },
   };
