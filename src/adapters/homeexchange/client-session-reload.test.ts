@@ -46,6 +46,8 @@ describe('client session reload', () => {
       await expect(api.get(USERS_ME_PATH)).resolves.toEqual({ ok: true });
 
       fs.writeFileSync(activeSessionPath, '{ not valid json', 'utf8');
+      const touchedAt = Date.now() / 1000;
+      fs.utimesSync(activeSessionPath, touchedAt, touchedAt);
 
       const error: unknown = await api.get(USERS_ME_PATH).catch((caught: unknown) => caught);
       expect(error).toBeInstanceOf(InvalidSessionError);
