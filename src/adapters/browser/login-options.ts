@@ -3,7 +3,7 @@ import { launchInteractiveBrowser } from './interactive-session';
 
 export type LoginLaunchOptions = {
   cdpUrl?: string;
-  fromEnv?: boolean;
+  headless?: boolean;
   storageStatePath?: string;
 };
 
@@ -12,8 +12,8 @@ export function parseLoginArgv(argv: string[]): LoginLaunchOptions {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const next = argv[index + 1];
-    if (arg === '--from-env') {
-      options.fromEnv = true;
+    if (arg === '--headless') {
+      options.headless = true;
       continue;
     }
     if (arg === '--cdp-url' && next) {

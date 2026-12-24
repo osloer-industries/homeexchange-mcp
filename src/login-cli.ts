@@ -5,7 +5,7 @@ import { login } from './adapters/browser/login';
 
 export async function loginFromArgv(argv: string[] = process.argv.slice(2)): Promise<void> {
   const parsed = parseLoginArgv(argv);
-  if (parsed.fromEnv) {
+  if (parsed.headless) {
     await loginFromEnvCredentials();
     return;
   }

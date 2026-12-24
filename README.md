@@ -108,7 +108,7 @@ npm run login -- --storage-state /path/to/storage-state.json
 ```bash
 export HOMEEXCHANGE_EMAIL='you@example.com'
 export HOMEEXCHANGE_PASSWORD='your-password'
-npm run login -- --from-env
+npm run login -- --headless
 ```
 
 Credentials are read only from the environment for this command. They are never written to `session.json`, logged, or echoed in errors. Captcha, two-factor authentication, or invalid credentials stop headless login with a clear error — use interactive `npm run login` instead.
@@ -120,7 +120,7 @@ When `HOMEEXCHANGE_EMAIL` and `HOMEEXCHANGE_PASSWORD` are set, the MCP API clien
 | Variable | Purpose |
 |----------|---------|
 | `HOMEEXCHANGE_SESSION_PATH` | Override session file location |
-| `HOMEEXCHANGE_EMAIL` / `HOMEEXCHANGE_PASSWORD` | Optional headless login (`npm run login -- --from-env`) and automatic re-login when refresh fails |
+| `HOMEEXCHANGE_EMAIL` / `HOMEEXCHANGE_PASSWORD` | Optional headless login (`npm run login -- --headless`) and automatic re-login when refresh fails |
 | (migration) | Upgrades copy `dist/adapters/session.json` to the XDG path automatically when present |
 | (session path) | When both XDG and legacy `dist/adapters/session.json` exist, the XDG file is used so stale adapter copies cannot shadow updates |
 | `HOMEEXCHANGE_TIMEOUT_MS` | Upstream HTTP timeout (default `15000`) |

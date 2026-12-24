@@ -23,8 +23,8 @@ describe('loginFromArgv', () => {
     vi.clearAllMocks();
   });
 
-  it('routes --from-env headless logins', async () => {
-    await loginFromArgv(['--from-env']);
+  it('routes --headless logins', async () => {
+    await loginFromArgv(['--headless']);
     expect(loginFromEnvCredentials).toHaveBeenCalledOnce();
     expect(login).not.toHaveBeenCalled();
   });
