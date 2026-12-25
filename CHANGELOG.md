@@ -2,6 +2,26 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.3.0](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.4...v0.3.0) (2026-12-25)
+
+
+### Features
+
+* **account:** read-only exchanges, inbox triage, and batch calendars ([#166](https://github.com/osloer-industries/homeexchange-mcp/issues/166)) ([03dd00f](https://github.com/osloer-industries/homeexchange-mcp/commit/03dd00f4913615678ed03ec91b20ffa7f2b5b870))
+* **account:** read-only tools for wishlists, GP balance, and dashboard ([#158](https://github.com/osloer-industries/homeexchange-mcp/issues/158)) ([#183](https://github.com/osloer-industries/homeexchange-mcp/issues/183)) ([c46806c](https://github.com/osloer-industries/homeexchange-mcp/commit/c46806c6b929628f98892099d9dea5491644dda8))
+* alert when saved searches match new homes ([#78](https://github.com/osloer-industries/homeexchange-mcp/issues/78)) ([4c5e5b6](https://github.com/osloer-industries/homeexchange-mcp/commit/4c5e5b657a42094b2a0aef0b1a166353bd27c847))
+* **auth:** OAuth token refresh and headless login ([#185](https://github.com/osloer-industries/homeexchange-mcp/issues/185)) ([66e6031](https://github.com/osloer-industries/homeexchange-mcp/commit/66e60313f5461abf957402f78a7d83d394685bed))
+* headless-friendly session, login paths, and compact list_my_homes ([#160](https://github.com/osloer-industries/homeexchange-mcp/issues/160)) ([3ab3e68](https://github.com/osloer-industries/homeexchange-mcp/commit/3ab3e687ec2715624985bfc0ae73f16f44f11c8b))
+
+
+### Bug Fixes
+
+* **auth:** dismiss cookie modal and preserve session on headless failure ([#189](https://github.com/osloer-industries/homeexchange-mcp/issues/189)) ([3f72503](https://github.com/osloer-industries/homeexchange-mcp/commit/3f725036165ea61ba037dc11c1d78accc0a50033))
+* **ci:** restore check gate and address Greptile [#155](https://github.com/osloer-industries/homeexchange-mcp/issues/155) quality items ([#163](https://github.com/osloer-industries/homeexchange-mcp/issues/163)) ([b8033f2](https://github.com/osloer-industries/homeexchange-mcp/commit/b8033f27f27a4e0d0ff50c5d704fc9bbc3a11e06))
+* **deps:** bump hono override to 4.13.28 (GHSA-fchq-xxfc-3c5m) ([#176](https://github.com/osloer-industries/homeexchange-mcp/issues/176)) ([283b2c7](https://github.com/osloer-industries/homeexchange-mcp/commit/283b2c7c1a7ba3c7f30cdb7f58515147151fb99f))
+* **list_my_homes:** map city, bedrooms, and calendar_status from live shape ([#165](https://github.com/osloer-industries/homeexchange-mcp/issues/165)) ([4cc1ded](https://github.com/osloer-industries/homeexchange-mcp/commit/4cc1ded00a7a23565cce32c7ed02b9cff1b3e790))
+* post-[#160](https://github.com/osloer-industries/homeexchange-mcp/issues/160) list_my_homes, favorites, and session migration ([#162](https://github.com/osloer-industries/homeexchange-mcp/issues/162)) ([75f1e8d](https://github.com/osloer-industries/homeexchange-mcp/commit/75f1e8dec510d460a8862eb9ed549b4dfa5eb07f))
+
 ## [0.2.4](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.3...v0.2.4) (2026-12-08)
 
 
