@@ -28,14 +28,14 @@ Once connected, ask your AI client things like:
 - *"What homes have I favourited?"*
 - *"Show the availability calendar for home 1950607"*
 
-**28 tools across four categories:**
+**32 tools across four categories** (parameters and annotations: [docs/TOOLS.md](docs/TOOLS.md)):
 
 | Category | Tools |
 |----------|-------|
-| 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` · `list_wishlists` · `get_saved_search_homes` · `list_they_love_my_home_folders` · `list_they_love_my_home_counts` · `list_homes_that_favorited_mine` |
+| 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` |
+| 📋 **Account** | `list_my_exchanges` · `get_conversation_stats` · `search_conversations` · `get_home_calendars` · `list_wishlists` · `get_saved_search_homes` · `list_they_love_my_home_folders` · `list_they_love_my_home_counts` · `list_homes_that_favorited_mine` · `get_guestpoints_balance` · `get_dashboard_banner` |
 | 💬 **Messaging** | `list_conversations` · `get_conversation` · `get_messages` · `get_exchange_request` · `send_message` · `start_conversation` · `pre_approve_exchange` · `archive_conversation` |
 | 👤 **Users** | `get_user_profile` · `get_user_ratings` · `get_user_achievements` · `get_user_response_time` |
-| 🏠 **Account** | `get_guestpoints_balance` · `get_dashboard_banner` |
 
 ---
 
@@ -55,8 +55,8 @@ Once connected, ask your AI client things like:
   ┌────┴──────────────────────────────┐
   │                 │                 │
   search &       messaging          users          account
-  discovery      (8 tools)        (4 tools)      (2 tools)
-  (14 tools)         │                │              │
+  discovery      (8 tools)        (4 tools)      (11 tools)
+  (9 tools)          │                │              │
        │             └────────┬───────┘
        └────────────────┘
                  │
@@ -307,6 +307,46 @@ Your saved search filters.
 
 ---
 
+### 📋 Account
+
+Read-only account tools return compact JSON by default (`verbose=true` returns the raw upstream payload). All four set MCP `readOnlyHint`.
+
+#### `list_my_exchanges`
+Your finalized exchanges on the My Exchanges page (upcoming, ongoing, or past).
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `filter` | string | No | `upcoming` | `upcoming` · `ongoing` · `past` |
+| `limit` | number | No | `20` | Page size (1–50) |
+| `offset` | number | No | `0` | Pagination offset |
+| `verbose` | boolean | No | `false` | Raw `GET /v1/exchanges/user/me` payload |
+
+#### `get_conversation_stats`
+Inbox triage counts (unread / unanswered / totals) without loading threads.
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `verbose` | boolean | No | `false` | Raw `GET /v1/conversations/stats/me` payload |
+
+#### `search_conversations`
+Keyword search across your conversations.
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `query` | string | **Yes** | — | Search text (1–200 characters) |
+| `limit` | number | No | — | Cap normalized hits (1–50) |
+| `verbose` | boolean | No | `false` | Raw `POST /v1/conversations/search` payload |
+
+#### `get_home_calendars`
+Batch calendar fetch for multiple homes (max 20 IDs). Uses `GET /v1/homes/calendars` when available, otherwise per-home calendar calls.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `home_ids` | string[] | **Yes** | Numeric home IDs (`"12345"`) |
+| `verbose` | boolean | No | Raw per-home payloads |
+
+---
+
 ### 💬 Messaging
 
 #### `list_conversations`
@@ -420,8 +460,11 @@ src/
   mcp.ts            MCP stdio server
   tools/
     search.ts       9 search & discovery tools
+    account.ts      4 account read tools + normalizers
     messaging.ts    8 messaging tools
     user.ts         3 user tools
+docs/
+  TOOLS.md          tool manifest (names, hosts, annotations)
 ```
 
 ---
