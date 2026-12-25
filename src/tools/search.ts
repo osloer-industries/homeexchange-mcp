@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { handleListFavorites, listFavoritesArgsSchema } from './favorites';
 import { listMyHomesArgsSchema, normalizeMyHomesResponse } from './my-homes';
+import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
 import { api, z, zodTool, type Tool } from './tool-common';
 
 const searchArgsSchema = z.object({
@@ -36,31 +37,46 @@ export const searchTools: Tool[] = [
     'search_homes',
     'Search HomeExchange homes by location, dates, guests, and exchange type.',
     searchArgsSchema,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
-  zodTool('get_home', 'Get full details for a HomeExchange listing by home ID.', homeIdArgs),
+  zodTool(
+    'get_home',
+    'Get full details for a HomeExchange listing by home ID.',
+    homeIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
   zodTool(
     'get_home_calendar',
     'Get availability calendar for a home showing blocked and available dates.',
     homeIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
   zodTool(
     'get_recommendations',
     'Get personalised home recommendations based on your profile and history.',
     limitArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
   zodTool(
     'list_my_homes',
     'List your own HomeExchange listings in a compact agent-friendly shape (set verbose=true for the raw API payload).',
     listMyHomesArgsSchema,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
   zodTool(
     'list_favorites',
     'List your saved favourite homes with folder (wishlist) references (set verbose=true for raw data; optional wishlist_id filter).',
     listFavoritesArgsSchema,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
   zodTool('add_favorite', 'Save a home to your favourites.', homeIdArgs),
   zodTool('remove_favorite', 'Remove a home from your favourites.', homeIdArgs),
-  zodTool('list_saved_searches', 'List your saved search filters.', limitArgs),
+  zodTool(
+    'list_saved_searches',
+    'List your saved search filters.',
+    limitArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
   zodTool(
     'check_saved_search_alerts',
     'Re-run saved searches and compare home ids with a local snapshot. The first run stores a baseline. Later runs report ids that were not in the previous snapshot.',

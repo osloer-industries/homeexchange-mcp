@@ -35,6 +35,10 @@ const expectedTools = new Set([
   'get_user_achievements',
   'get_user_ratings',
   'get_user_response_time',
+  'list_my_exchanges',
+  'get_conversation_stats',
+  'search_conversations',
+  'get_home_calendars',
 ]);
 
 if (!existsSync(serverPath)) {
