@@ -5,16 +5,39 @@ type CookieContext = {
   cookies(): Promise<SessionCookie[]>;
 };
 import { isHomeExchangeHostname } from '../../security';
-import { getUserId } from './user-id';
 import { claimExclusiveSave, closeBrowserWhenConnected, writeSessionJson } from './session-json';
+import { bindSessionCaptureListeners, type SessionCaptureMutableState } from './session-capture-listeners';
+import { waitForAuthenticatedSession } from './wait-authenticated-session';
 
 export type SessionCaptureOptions = {
+  headlessLogin?: () => Promise<void>;
   log?: (message: string) => void;
+  requireAuthenticatedSave?: boolean;
   sessionPath: string;
   skipCloseOnSave?: boolean;
   storageImport?: boolean;
   waitForSave?: (save: () => Promise<void>) => Promise<void>;
 };
+
+function isAuthenticatedCaptureState(state: {
+  token: string | null;
+  userId: string | null;
+  cookieCount: number;
+}): boolean {
+  return Boolean(state.token && state.userId && state.cookieCount > 0);
+}
+
+function readSessionCaptureAuthState(state: SessionCaptureMutableState): {
+  token: string | null;
+  userId: string | null;
+  cookieCount: number;
+} {
+  return {
+    token: state.token,
+    userId: state.userId,
+    cookieCount: state.cookies.length,
+  };
+}
 
 export async function captureSessionFromPage(
   browser: Browser<LoginPage, SessionCookie>,
@@ -22,21 +45,26 @@ export async function captureSessionFromPage(
   page: LoginPage,
   {
     log = console.log,
+    requireAuthenticatedSave = false,
     sessionPath,
     skipCloseOnSave = false,
     storageImport = false,
+    headlessLogin,
     waitForSave,
   }: SessionCaptureOptions,
 ): Promise<void> {
-  let token: string | null = null;
-  let userId: string | null = null;
-  let cookies: SessionCookie[] = [];
+  const state: SessionCaptureMutableState = {
+    token: null,
+    oauth: undefined,
+    userId: null,
+    cookies: [],
+  };
   const saving = { active: false };
   let autoSaveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const refreshCookies = async (): Promise<void> => {
     try {
-      cookies = (await context.cookies())
+      state.cookies = (await context.cookies())
         .filter((cookie) => isHomeExchangeHostname(cookie.domain))
         .map(({ name, value, domain }) => ({ name, value, domain }));
     } catch {
@@ -48,55 +76,107 @@ export async function captureSessionFromPage(
     if (!claimExclusiveSave(saving)) return;
     if (autoSaveTimer) clearTimeout(autoSaveTimer);
     await refreshCookies();
-    writeSessionJson(sessionPath, { token, cookies, userId });
-    log(`Session saved locally with ${cookies.length} trusted HomeExchange cookies.`);
+    if (requireAuthenticatedSave && !isAuthenticatedCaptureState(readAuthState())) {
+      saving.active = false;
+      return;
+    }
+    writeSessionJson(sessionPath, {
+      token: state.token,
+      cookies: state.cookies,
+      oauth: state.oauth,
+      userId: state.userId,
+    });
+    log(`Session saved locally with ${state.cookies.length} trusted HomeExchange cookies.`);
     await closeBrowserWhenConnected(browser, { skipClose: skipCloseOnSave });
     process.stdin.pause();
   };
 
-  const scheduleAutoSave = async (): Promise<void> => {
-    if (saving.active || autoSaveTimer || !userId) return;
-    await refreshCookies();
-    if (cookies.length === 0) return;
-    log('Signed-in session detected. Saving the local session...');
-    autoSaveTimer = setTimeout(() => { void save(); }, 1_000);
+  const scheduleAutoSave = (): void => {
+    void (async () => {
+      if (saving.active || autoSaveTimer || !state.userId) return;
+      await refreshCookies();
+      if (state.cookies.length === 0) return;
+      log('Signed-in session detected. Saving the local session...');
+      autoSaveTimer = setTimeout(() => { void save(); }, 1_000);
+    })();
   };
 
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (!isHomeExchangeHostname(url.hostname)) return;
+  const readAuthState = () => readSessionCaptureAuthState(state);
 
-    const authorization = request.headers().authorization;
-    if (authorization && authorization !== 'Bearer undefined' && !token) {
-      token = authorization;
-      void scheduleAutoSave();
-    }
-
-    userId ??= getUserId(url);
-    void scheduleAutoSave();
-  });
+  bindSessionCaptureListeners(page, state, scheduleAutoSave);
   browser.on('disconnected', () => { void save(); });
 
-  if (storageImport) {
-    log('Importing HomeExchange session from storage state and capturing API token...');
-  } else {
-    log('HomeExchange login opened. Log in, then press Enter in this terminal (or close the browser window).');
-  }
+  logSessionCaptureMode(log, { headlessLogin: Boolean(headlessLogin), storageImport });
   await page.goto('https://www.homeexchange.com');
   await refreshCookies();
   const cookieRefresh = setInterval(() => { void refreshCookies(); }, 1_000);
 
   try {
-    if (waitForSave) {
-      await waitForSave(save);
-    } else if (storageImport) {
-      await waitForStorageImport(save, refreshCookies, () => ({ token, userId, cookieCount: cookies.length }));
-    } else {
-      await waitForInteractiveSave(save);
-    }
+    await completeSessionCapture({
+      readAuthState,
+      refreshCookies,
+      save,
+      storageImport,
+      ...(headlessLogin ? { headlessLogin } : {}),
+      ...(waitForSave ? { waitForSave } : {}),
+    });
   } finally {
     clearInterval(cookieRefresh);
   }
+}
+
+async function completeSessionCapture({
+  headlessLogin,
+  readAuthState,
+  refreshCookies,
+  save,
+  storageImport,
+  waitForSave,
+}: {
+  headlessLogin?: () => Promise<void>;
+  readAuthState: () => { token: string | null; userId: string | null; cookieCount: number };
+  refreshCookies: () => Promise<void>;
+  save: () => Promise<void>;
+  storageImport: boolean;
+  waitForSave?: (save: () => Promise<void>) => Promise<void>;
+}): Promise<void> {
+  if (waitForSave) {
+    await waitForSave(save);
+    return;
+  }
+  if (headlessLogin) {
+    await headlessLogin();
+    await waitForAuthenticatedSession(save, refreshCookies, readAuthState, {
+      timeoutMessage:
+        'Headless env login timed out without an authenticated HomeExchange session. '
+        + 'Check credentials, captcha, or multi-factor requirements.',
+    });
+    return;
+  }
+  if (storageImport) {
+    await waitForAuthenticatedSession(save, refreshCookies, readAuthState, {
+      timeoutMessage:
+        'Storage state import timed out without an authenticated HomeExchange session. '
+        + 'The existing session file was not modified.',
+    });
+    return;
+  }
+  await waitForInteractiveSave(save);
+}
+
+function logSessionCaptureMode(
+  log: (message: string) => void,
+  options: { headlessLogin: boolean; storageImport: boolean },
+): void {
+  if (options.headlessLogin) {
+    log('Starting headless HomeExchange login from environment credentials...');
+    return;
+  }
+  if (options.storageImport) {
+    log('Importing HomeExchange session from storage state and capturing API token...');
+    return;
+  }
+  log('HomeExchange login opened. Log in, then press Enter in this terminal (or close the browser window).');
 }
 
 async function waitForInteractiveSave(save: () => Promise<void>): Promise<void> {
@@ -106,36 +186,5 @@ async function waitForInteractiveSave(save: () => Promise<void>): Promise<void> 
     process.stdin.once('data', finish);
     process.once('SIGINT', finish);
     process.once('SIGTERM', finish);
-  });
-}
-
-async function waitForStorageImport(
-  save: () => Promise<void>,
-  refreshCookies: () => Promise<void>,
-  readState: () => { token: string | null; userId: string | null; cookieCount: number },
-): Promise<void> {
-  const finishAt = Date.now() + 60_000;
-  await new Promise<void>((resolve, reject) => {
-    const timer = setInterval(() => {
-      void (async () => {
-        await refreshCookies();
-        const state = readState();
-        if (state.token && state.userId && state.cookieCount > 0) {
-          clearInterval(timer);
-          await save();
-          resolve();
-          return;
-        }
-        if (Date.now() >= finishAt) {
-          clearInterval(timer);
-          reject(
-            new Error(
-              'Storage state import timed out without an authenticated HomeExchange session. '
-              + 'The existing session file was not modified.',
-            ),
-          );
-        }
-      })();
-    }, 500);
   });
 }

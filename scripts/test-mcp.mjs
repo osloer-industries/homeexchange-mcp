@@ -16,6 +16,13 @@ const expectedTools = new Set([
   'remove_favorite',
   'list_saved_searches',
   'check_saved_search_alerts',
+  'list_wishlists',
+  'list_they_love_my_home_folders',
+  'list_they_love_my_home_counts',
+  'list_homes_that_favorited_mine',
+  'get_saved_search_homes',
+  'get_guestpoints_balance',
+  'get_dashboard_banner',
   'list_conversations',
   'get_conversation',
   'send_message',
@@ -27,6 +34,7 @@ const expectedTools = new Set([
   'get_user_profile',
   'get_user_achievements',
   'get_user_ratings',
+  'get_user_response_time',
 ]);
 
 if (!existsSync(serverPath)) {
