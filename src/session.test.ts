@@ -83,11 +83,36 @@ describe('session path resolution', () => {
     }
   });
 
+  it('prefers XDG over legacy dist/adapters/session.json when both exist', async () => {
+    await withTempDirectory(TEMP_PREFIX, async (directory) => {
+      delete process.env[ENV_SESSION_PATH];
+      process.env[ENV_XDG_CONFIG] = path.join(directory, 'config');
+      const xdg = defaultXdgSessionPath();
+      const adapters = legacyDistAdaptersSessionPath();
+      writeSessionFile(adapters, { token: 'stale', cookies: [], userId: null });
+      writeSessionFile(xdg, { token: 'current', cookies: [], userId: '5' });
+      expect(resolveSessionPath()).toBe(xdg);
+      await Promise.resolve();
+    });
+  });
+
   it('uses the XDG default when env is unset and legacy file is absent', async () => {
     await withTempDirectory(TEMP_PREFIX, (directory) => {
       delete process.env[ENV_SESSION_PATH];
       process.env[ENV_XDG_CONFIG] = path.join(directory, 'config');
-      expect(resolveSessionPath()).toBe(defaultXdgSessionPath());
+      const adaptersLegacy = legacyDistAdaptersSessionPath();
+      const hadAdaptersLegacy = fs.existsSync(adaptersLegacy);
+      const adaptersBackup = `${adaptersLegacy}.test-bak`;
+      if (hadAdaptersLegacy) {
+        fs.renameSync(adaptersLegacy, adaptersBackup);
+      }
+      try {
+        expect(resolveSessionPath()).toBe(defaultXdgSessionPath());
+      } finally {
+        if (hadAdaptersLegacy) {
+          fs.renameSync(adaptersBackup, adaptersLegacy);
+        }
+      }
     });
   });
 });

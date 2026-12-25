@@ -18,6 +18,10 @@ import {
   type Session,
 } from '../../session';
 import { isHomeExchangeApiUrl, isHomeExchangeHostname } from '../../security';
+import {
+  proactivelyRefreshSessionIfNeeded,
+  recoverSessionAfterAuthFailure,
+} from './session-recovery';
 
 loadOptionalDotEnv();
 
@@ -206,19 +210,57 @@ function networkCauseFromError(error: unknown): 'timeout' | 'dns' | 'reset' | 'o
   return 'other';
 }
 
-async function request(url: URL, init: RequestInit = {}): Promise<unknown> {
-  if (!isHomeExchangeApiUrl(url)) {
-    throw new Error(`Refusing request to untrusted origin: ${url.origin}`);
-  }
+async function recoverAfterUnauthorized(
+  sessionPath: string,
+  allowAuthRecovery: boolean,
+): Promise<boolean> {
+  if (!allowAuthRecovery) return false;
+  return recoverSessionAfterAuthFailure(sessionPath, invalidateSessionCache);
+}
 
-  await pace();
-  const template = endpointTemplateFromUrl(url);
-  const signal = AbortSignal.timeout(timeoutMs());
-  const current = session();
-
-  let res: Response;
+async function readResponseText(res: Response, template: string): Promise<string> {
   try {
-    res = await fetch(url, {
+    return await res.text();
+  } catch (error: unknown) {
+    const cause = networkCauseFromError(error);
+    const label = cause === 'timeout' ? 'timed out' : 'failed';
+    throw new UpstreamNetworkError(
+      template,
+      cause,
+      `Request to ${template} ${label} while reading the response body.`,
+    );
+  }
+}
+
+function parseSuccessfulResponse(
+  res: Response,
+  template: string,
+  text: string,
+): unknown {
+  const contentType = res.headers.get('content-type') ?? undefined;
+  if (!text) return {};
+  if (looksLikeHtmlBody(text)) {
+    throw new UpstreamBlockedError(
+      template,
+      `Expected JSON from ${template} but received an HTML response (possible bot challenge).`,
+    );
+  }
+  try {
+    return parseResponseJson(text);
+  } catch {
+    throw new UpstreamParseError(template, contentType, `Could not parse JSON from ${template}.`);
+  }
+}
+
+async function fetchUpstream(
+  url: URL,
+  init: RequestInit,
+  current: Session,
+  template: string,
+): Promise<Response> {
+  const signal = AbortSignal.timeout(timeoutMs());
+  try {
+    return await fetch(url, {
       ...init,
       signal,
       headers: mergeHeaders(baseHeaders(current), init.headers),
@@ -231,49 +273,36 @@ async function request(url: URL, init: RequestInit = {}): Promise<unknown> {
     const label = cause === 'timeout' ? 'timed out' : 'failed';
     throw new UpstreamNetworkError(template, cause, `Request to ${template} ${label}.`);
   }
+}
+
+async function request(url: URL, init: RequestInit = {}, allowAuthRecovery = true): Promise<unknown> {
+  if (!isHomeExchangeApiUrl(url)) {
+    throw new Error(`Refusing request to untrusted origin: ${url.origin}`);
+  }
+
+  await pace();
+  const template = endpointTemplateFromUrl(url);
+  const sessionPath = currentSessionPath();
+  let current = session();
+  await proactivelyRefreshSessionIfNeeded(sessionPath, current, invalidateSessionCache).catch(() => undefined);
+  current = session();
+
+  const res = await fetchUpstream(url, init, current, template);
 
   if (res.status === 401) {
-    throw new SessionExpiredError(currentSessionPath());
+    if (await recoverAfterUnauthorized(sessionPath, allowAuthRecovery)) {
+      return request(url, init, false);
+    }
+    throw new SessionExpiredError(sessionPath);
   }
 
-  const contentType = res.headers.get('content-type') ?? undefined;
-  let text: string;
-  try {
-    text = await res.text();
-  } catch (error: unknown) {
-    const cause = networkCauseFromError(error);
-    const label = cause === 'timeout' ? 'timed out' : 'failed';
-    throw new UpstreamNetworkError(
-      template,
-      cause,
-      `Request to ${template} ${label} while reading the response body.`,
-    );
-  }
+  const text = await readResponseText(res, template);
 
   if (!res.ok) {
     throwForFailedResponse(res, template, text);
   }
 
-  if (!text) {
-    return {};
-  }
-
-  if (looksLikeHtmlBody(text)) {
-    throw new UpstreamBlockedError(
-      template,
-      `Expected JSON from ${template} but received an HTML response (possible bot challenge).`,
-    );
-  }
-
-  try {
-    return parseResponseJson(text);
-  } catch {
-    throw new UpstreamParseError(
-      template,
-      contentType,
-      `Could not parse JSON from ${template}.`,
-    );
-  }
+  return parseSuccessfulResponse(res, template, text);
 }
 
 export const api: HomeExchangeClient = {

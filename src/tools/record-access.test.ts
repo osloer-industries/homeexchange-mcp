@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { idString, isJsonRecord, nestedRecord, readNumber, readString } from './record-access';
+import {
+  homeIdFromRecord,
+  idString,
+  isJsonRecord,
+  nestedRecord,
+  readNumber,
+  readString,
+} from './record-access';
 
 describe('record-access', () => {
   it('reads primitives and nested records safely', () => {
@@ -12,5 +19,7 @@ describe('record-access', () => {
     expect(readNumber(record, 'name')).toBeNull();
     expect(nestedRecord(record, 'nested')).toEqual({ id: 9 });
     expect(idString(42)).toBe('42');
+    expect(homeIdFromRecord({ homeId: 5 })).toBe('5');
+    expect(homeIdFromRecord({ id: 9 })).toBe('9');
   });
 });

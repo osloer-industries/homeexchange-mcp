@@ -41,6 +41,7 @@ describe('MCP server', () => {
     toolMocks.handleSearch.mockResolvedValue({ source: 'search' });
     toolMocks.handleMessaging.mockResolvedValue({ source: 'messaging' });
     toolMocks.handleUser.mockResolvedValue({ source: 'user' });
+    toolMocks.handleAccount.mockResolvedValue({ source: 'account' });
   });
 
   afterEach(() => {
@@ -56,6 +57,7 @@ describe('MCP server', () => {
     ['search', 'handleSearch', 'search'],
     ['message', 'handleMessaging', 'messaging'],
     ['user', 'handleUser', 'user'],
+    ['account', 'handleAccount', 'account'],
   ] as const)('dispatches %s tools through %s', async (name, handler, source) => {
     const args = { value: 1 };
 

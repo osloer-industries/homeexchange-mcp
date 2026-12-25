@@ -13,6 +13,13 @@ This file mirrors the tools registered by `dist/mcp.js`. Read-only tools expose 
 | `add_favorite` | BFF | `POST /favorites` | write |
 | `remove_favorite` | BFF | `DELETE /favorites/:id` | write |
 | `list_saved_searches` | BFF | `GET /search/saved-searches` | read-only |
+| `list_wishlists` | BFF | `GET /wishlists` | read-only |
+| `list_they_love_my_home_folders` | BFF | `GET /they-love-my-home/folders` | read-only |
+| `list_they_love_my_home_counts` | BFF | `GET /they-love-my-home/folder-counts` | read-only |
+| `list_homes_that_favorited_mine` | BFF | `GET /favorites/homes/:home_id/homecards` | read-only |
+| `get_saved_search_homes` | BFF | `GET /search/saved-searches/:search_id/homes` | read-only |
+| `get_guestpoints_balance` | BFF+API | `GET /navigation-bar/guestpoints` + `GET /v1/transfer/achievements` | read-only |
+| `get_dashboard_banner` | API | `GET /v1/notification/headband` | read-only |
 | `list_my_exchanges` | API | `GET /v1/exchanges/user/me` | read-only; `filter`, `limit`, `offset` |
 | `get_conversation_stats` | API | `GET /v1/conversations/stats/me` | read-only |
 | `search_conversations` | API | `POST /v1/conversations/search` | read-only; body `{ query }` |
@@ -28,6 +35,7 @@ This file mirrors the tools registered by `dist/mcp.js`. Read-only tools expose 
 | `get_user_profile` | API | `GET /v1/users/:id` | read-only |
 | `get_user_achievements` | API | `GET /v1/achievement/:id` | read-only |
 | `get_user_ratings` | API | `GET /v1/ratings/:id` | read-only |
+| `get_user_response_time` | API | `GET /v1/users/:id/response/time` | read-only |
 
 ## Origins
 

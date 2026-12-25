@@ -137,6 +137,7 @@ describe('search tools', () => {
     await handleSearch('list_my_homes', {});
     apiMock.bff.mockResolvedValueOnce([{ id: 1, status: 5 }]);
     await expect(handleSearch('list_my_homes', { verbose: true })).resolves.toEqual([{ id: 1, status: 5 }]);
+    apiMock.bff.mockResolvedValueOnce({ data: [] });
     await handleSearch('list_favorites', {});
     await handleSearch('add_favorite', { home_id: '3' });
     await handleSearch('remove_favorite', { home_id: '4' });
@@ -148,6 +149,10 @@ describe('search tools', () => {
     expect(apiMock.bff).toHaveBeenCalledWith('/v1/homes/me');
     expect(apiMock.bff).toHaveBeenCalledWith('/favorites', {
       page: '1', limit: '20', format: 'full',
+    });
+    apiMock.bff.mockResolvedValueOnce({ data: [{ id: 1, wishlistId: 2, homeId: 3 }] });
+    await expect(handleSearch('list_favorites', { wishlist_id: '2' })).resolves.toMatchObject({
+      favorites: [{ wishlist_id: '2' }],
     });
     expect(apiMock.bffPost).toHaveBeenCalledWith('/favorites', { home_id: 3 });
     expect(apiMock.bffDel).toHaveBeenCalledWith('/favorites/4');

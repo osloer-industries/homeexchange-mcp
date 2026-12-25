@@ -28,14 +28,14 @@ Once connected, ask your AI client things like:
 - *"What homes have I favourited?"*
 - *"Show the availability calendar for home 1950607"*
 
-**24 tools across four categories** (parameters and annotations: [docs/TOOLS.md](docs/TOOLS.md)):
+**32 tools across four categories** (parameters and annotations: [docs/TOOLS.md](docs/TOOLS.md)):
 
 | Category | Tools |
 |----------|-------|
 | 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` |
-| 📋 **Account** | `list_my_exchanges` · `get_conversation_stats` · `search_conversations` · `get_home_calendars` |
+| 📋 **Account** | `list_my_exchanges` · `get_conversation_stats` · `search_conversations` · `get_home_calendars` · `list_wishlists` · `get_saved_search_homes` · `list_they_love_my_home_folders` · `list_they_love_my_home_counts` · `list_homes_that_favorited_mine` · `get_guestpoints_balance` · `get_dashboard_banner` |
 | 💬 **Messaging** | `list_conversations` · `get_conversation` · `get_messages` · `get_exchange_request` · `send_message` · `start_conversation` · `pre_approve_exchange` · `archive_conversation` |
-| 👤 **Users** | `get_user_profile` · `get_user_ratings` · `get_user_achievements` |
+| 👤 **Users** | `get_user_profile` · `get_user_ratings` · `get_user_achievements` · `get_user_response_time` |
 
 ---
 
@@ -54,9 +54,9 @@ Once connected, ask your AI client things like:
        │
   ┌────┴──────────────────────────────┐
   │                 │                 │
-  search &       messaging          users
-  discovery      (8 tools)        (3 tools)
-  (9 tools)          │                │
+  search &       messaging          users          account
+  discovery      (8 tools)        (4 tools)      (11 tools)
+  (9 tools)          │                │              │
        │             └────────┬───────┘
        └────────────────┘
                  │
@@ -101,14 +101,28 @@ The attach flow leaves your browser running when it finishes.
 npm run login -- --storage-state /path/to/storage-state.json
 ```
 
-> Tokens expire after a few days. Re-run `npm run login` when tools start returning 401s. The MCP server reloads the session file when it changes (no connector restart).
+> When a login captures an Auth0 refresh token (`oauth` block in `session.json`), the API client renews expired bearer tokens automatically via `auth.homeexchange.com` before failing. The MCP server reloads `session.json` when it changes (no connector restart). If refresh is unavailable or fails, re-run `npm run login`.
+
+**Headless login from environment variables (unattended agents):**
+
+```bash
+export HOMEEXCHANGE_EMAIL='you@example.com'
+export HOMEEXCHANGE_PASSWORD='your-password'
+npm run login -- --headless
+```
+
+Credentials are read only from the environment for this command. They are never written to `session.json`, logged, or echoed in errors. Captcha, two-factor authentication, or invalid credentials stop headless login with a clear error — use interactive `npm run login` instead.
+
+When `HOMEEXCHANGE_EMAIL` and `HOMEEXCHANGE_PASSWORD` are set, the MCP API client may perform one headless re-login after OAuth refresh fails (once per outage, not in a loop).
 
 ### Configuration
 
 | Variable | Purpose |
 |----------|---------|
 | `HOMEEXCHANGE_SESSION_PATH` | Override session file location |
+| `HOMEEXCHANGE_EMAIL` / `HOMEEXCHANGE_PASSWORD` | Optional headless login (`npm run login -- --headless`) and automatic re-login when refresh fails |
 | (migration) | Upgrades copy `dist/adapters/session.json` to the XDG path automatically when present |
+| (session path) | When both XDG and legacy `dist/adapters/session.json` exist, the XDG file is used so stale adapter copies cannot shadow updates |
 | `HOMEEXCHANGE_TIMEOUT_MS` | Upstream HTTP timeout (default `15000`) |
 | `HOMEEXCHANGE_MIN_INTERVAL_MS` | Minimum gap between upstream requests (default `0`) |
 | `HOMEEXCHANGE_GEOCODING_TOKEN` | Personal geocoding token for `search_homes` with `location` |
@@ -261,11 +275,14 @@ Your own listings (compact summary by default).
 | `verbose` | boolean | No | `false` | Return the raw `/v1/homes/me` payload when `true` |
 
 #### `list_favorites`
-Your saved homes.
+Your saved homes (compact summaries with wishlist/folder references).
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `limit` | number | No | `20` | Number of results |
+| `page` | number | No | `1` | Page number |
+| `wishlist_id` | string | No | — | Filter to a favorite folder when supported |
+| `verbose` | boolean | No | `false` | Return the raw BFF payload when `true` |
 
 #### `add_favorite`
 Save a home to your favourites.
@@ -491,7 +508,7 @@ Branch protection should require only the aggregate **`ci-passed`** check on the
 
 Release Please collects conventional commits on `main` into a release pull request. A maintainer reviews that pull request and merges it when the project is ready to publish. Merging it updates `CHANGELOG.md`, `package.json`, and `package-lock.json`, then creates the version tag and GitHub Release.
 
-Before `1.0.0`, `feat:` and breaking changes increase the minor version, while `fix:`, `perf:`, and `revert:` increase the patch version. The release workflow consumes the organization Actions secret named `RELEASE_TOKEN` so its pull requests receive the normal required CI checks. Organization administrators must include this repository in the secret's selected-repository access policy. The underlying credential needs permission to write contents and pull requests, and an expiration that complies with organization policy.
+Before `1.0.0`, `feat:` and breaking changes increase the minor version, while `fix:`, `perf:`, and `revert:` increase the patch version. Release Please runs through the org osloer-reviewer GitHub App: repository variable `OSLOER_RELEASE_APP_ID` and environment secret `RELEASE_APP_PRIVATE_KEY` on the **`osloer-reviewer`** GitHub Environment (`main` only). That lets release pull requests receive normal required CI checks and scheduled auto-merge for patch/minor bumps. See [docs/consuming-org-reusables.md](docs/consuming-org-reusables.md).
 
 Pull request titles are validated against the Conventional Commits format. Squash merges use the validated title as the commit subject so Release Please can calculate the correct version and changelog entry.
 

@@ -1,3 +1,4 @@
+import { handleListFavorites, listFavoritesArgsSchema } from './favorites';
 import { listMyHomesArgsSchema, normalizeMyHomesResponse } from './my-homes';
 import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
 import { api, z, zodTool, type Tool } from './tool-common';
@@ -55,7 +56,12 @@ export const searchTools: Tool[] = [
     listMyHomesArgsSchema,
     READ_ONLY_TOOL_ANNOTATIONS,
   ),
-  zodTool('list_favorites', 'List your saved favourite homes.', limitArgs, READ_ONLY_TOOL_ANNOTATIONS),
+  zodTool(
+    'list_favorites',
+    'List your saved favourite homes with folder (wishlist) references (set verbose=true for raw data; optional wishlist_id filter).',
+    listFavoritesArgsSchema,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
   zodTool('add_favorite', 'Save a home to your favourites.', homeIdArgs),
   zodTool('remove_favorite', 'Remove a home from your favourites.', homeIdArgs),
   zodTool(
@@ -198,11 +204,7 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
     const payload = await api.bff('/v1/homes/me');
     return normalizeMyHomesResponse(payload, verbose);
   },
-  list_favorites: (args) => api.bff('/favorites', {
-    page: '1',
-    limit: String(numericParameter(args, 'limit', 20)),
-    format: 'full',
-  }),
+  list_favorites: (args) => handleListFavorites(args),
   add_favorite: (args) => api.bffPost('/favorites', { home_id: Number(parseHomeId(args)) }),
   remove_favorite: (args) => api.bffDel(`/favorites/${parseHomeId(args)}`),
   list_saved_searches: (args) => api.bff('/search/saved-searches', { limit: String(numericParameter(args, 'limit', 100)) }),
@@ -213,6 +215,9 @@ export async function handleSearch(name: string, args: Args | Record<string, unk
   if (!handler) throw new Error(`Unknown search tool: ${name}`);
   if (name === 'list_my_homes') {
     return handler(listMyHomesArgsSchema.parse(args));
+  }
+  if (name === 'list_favorites') {
+    return handler(args);
   }
   return handler(searchArgsSchema.parse(args));
 }
