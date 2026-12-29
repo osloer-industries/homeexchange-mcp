@@ -1,10 +1,10 @@
 import { isJsonRecord, readBoolean, readNumber } from './record-access';
 import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
-import { api, z, zodTool, type Tool, type ToolArgs } from './tool-common';
+import { api, z, zodTool, type ToolArgs, type ZodRegisteredTool } from './tool-common';
 
 const userIdArgs = z.object({ user_id: z.string().min(1) });
 
-export const userTools: Tool[] = [
+export const userTools: ZodRegisteredTool[] = [
   zodTool(
     'get_user_profile',
     "Get a member's public profile on HomeExchange, including response time when available.",

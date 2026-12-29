@@ -55,8 +55,8 @@ export async function handleToolCall(
 }
 
 function toolHandler(name: string) {
-  return async (args: Record<string, unknown>) => {
-    const outcome = await handleToolCall(name, argsSchema.parse(args));
+  return async (args: Record<string, unknown> | undefined) => {
+    const outcome = await handleToolCall(name, argsSchema.parse(args ?? {}));
     if (outcome.isError) {
       const text = outcome.content[0]?.type === 'text' ? outcome.content[0].text : 'Tool failed';
       throw new Error(text.replace(/^Error: /, ''));
@@ -76,6 +76,7 @@ export function createServer(): McpServer {
       tool.name,
       {
         description: tool.description ?? tool.name,
+        inputSchema: tool.zodInputSchema,
         ...(tool.annotations ? { annotations: tool.annotations } : {}),
       },
       toolHandler(tool.name),
