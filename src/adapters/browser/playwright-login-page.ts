@@ -1,7 +1,6 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { LoginPage, LoginRequest, LoginResponse } from '../../application/ports/browser';
 import type { HeadlessLoginFieldHandle, HeadlessLoginLocator, HeadlessLoginPage } from './headless-login-steps';
-import type { Locator } from 'playwright';
 
 type PlaywrightHeadlessLoginSource = Pick<
   Page,
