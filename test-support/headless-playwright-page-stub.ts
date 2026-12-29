@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { isAuthHomeExchangeLoginUrl } from '../src/adapters/browser/headless-login-steps';
+import { createHeadlessLoginLocatorStub } from './headless-login-locator-stub';
 
 function isTrustedAuthLoginNavigation(url: string): boolean {
   try {
@@ -23,14 +24,7 @@ export function createHeadlessPlaywrightPageStub(options?: {
       click: ReturnType<typeof vi.fn<() => Promise<void>>>;
     };
   };
-  locator: () => {
-    first: () => {
-      waitFor: () => Promise<void>;
-      fill: ReturnType<typeof vi.fn<() => Promise<void>>>;
-      click: ReturnType<typeof vi.fn<() => Promise<void>>>;
-    };
-    count: () => Promise<number>;
-  };
+  locator: (selector: string) => ReturnType<typeof createHeadlessLoginLocatorStub>;
   waitForURL: ReturnType<typeof vi.fn<() => Promise<void>>>;
   waitForLoadState: ReturnType<typeof vi.fn<() => Promise<void>>>;
   getByText: () => {
@@ -64,13 +58,9 @@ export function createHeadlessPlaywrightPageStub(options?: {
         }),
       }),
     }),
-    locator: () => ({
-      first: () => ({
-        waitFor: () => Promise.resolve(),
-        fill: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-        click: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-      }),
-      count: () => Promise.resolve(0),
+    locator: (selector: string) => createHeadlessLoginLocatorStub({
+      count: /password/i.test(selector) ? 2 : 1,
+      visibleCount: /password/i.test(selector) ? 1 : 1,
     }),
     waitForURL: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
     waitForLoadState: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),

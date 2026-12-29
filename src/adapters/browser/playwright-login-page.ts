@@ -1,6 +1,7 @@
 import type { Page } from 'playwright';
 import type { LoginPage, LoginRequest, LoginResponse } from '../../application/ports/browser';
-import type { HeadlessLoginPage } from './headless-login-steps';
+import type { HeadlessLoginFieldHandle, HeadlessLoginLocator, HeadlessLoginPage } from './headless-login-steps';
+import type { Locator } from 'playwright';
 
 type PlaywrightHeadlessLoginSource = Pick<
   Page,
@@ -41,12 +42,25 @@ type PlaywrightHeadlessLoginSourceWithDiagnostics = PlaywrightHeadlessLoginSourc
   locator(selector: string): { innerText(): Promise<string> };
 };
 
+function adaptPlaywrightHeadlessLocator(locator: Locator): HeadlessLoginLocator {
+  const fieldHandle = (): HeadlessLoginFieldHandle => ({
+    waitFor: (options) => locator.first().waitFor(options),
+    fill: (value) => locator.first().fill(value),
+    click: () => locator.first().click(),
+  });
+  return {
+    first: fieldHandle,
+    count: () => locator.count(),
+    filter: (options) => adaptPlaywrightHeadlessLocator(locator.filter(options)),
+  };
+}
+
 export function adaptPlaywrightHeadlessLoginPage(
   page: PlaywrightHeadlessLoginSourceWithDiagnostics,
 ): HeadlessLoginPage {
   return {
     getByRole: (role, options) => page.getByRole(role, options),
-    locator: (selector) => page.locator(selector),
+    locator: (selector) => adaptPlaywrightHeadlessLocator(page.locator(selector)),
     waitForURL: (url, options) => page.waitForURL(url, options),
     waitForLoadState: (state) => page.waitForLoadState(state),
     getByText: (text) => page.getByText(text),

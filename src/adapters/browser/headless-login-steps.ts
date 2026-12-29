@@ -7,14 +7,7 @@ export interface HeadlessLoginPage {
   ): {
     first(): { isVisible(): Promise<boolean>; click(): Promise<void> };
   };
-  locator(selector: string): {
-    first(): {
-      waitFor(options?: { state?: string; timeout?: number }): Promise<void>;
-      fill(value: string): Promise<void>;
-      click(): Promise<void>;
-    };
-    count(): Promise<number>;
-  };
+  locator(selector: string): HeadlessLoginLocator;
   waitForURL(
     url: string | RegExp | ((url: URL) => boolean),
     options?: { timeout?: number },
@@ -28,6 +21,18 @@ export interface HeadlessLoginPage {
   bodyTextSnippet(maxLength?: number): Promise<string>;
 }
 
+export type HeadlessLoginFieldHandle = {
+  waitFor(options?: { state?: 'attached' | 'detached' | 'hidden' | 'visible'; timeout?: number }): Promise<void>;
+  fill(value: string): Promise<void>;
+  click(): Promise<void>;
+};
+
+export type HeadlessLoginLocator = {
+  first(): HeadlessLoginFieldHandle;
+  count(): Promise<number>;
+  filter(options: { visible: boolean }): HeadlessLoginLocator;
+};
+
 export class HeadlessLoginError extends Error {
   constructor(message: string) {
     super(message);
@@ -39,6 +44,10 @@ const COOKIE_CONSENT_BUTTON_NAME = /^ok$|accept|agree|decline|reject|continue/i;
 const SIGN_IN_CONTROL_NAME = /log\s*in|sign\s*in/i;
 const LOGIN_EMAIL_FIELD_SELECTOR =
   'input#username, input[name="username"], input[name="email"], input[type="email"]';
+export const LOGIN_PASSWORD_FIELD_SELECTOR =
+  'input#password, input[name="password"], input[type="password"]';
+const LOGIN_SUBMIT_BUTTON_SELECTOR =
+  'button[type="submit"][name="action"], button[type="submit"]';
 
 const COOKIE_OVERLAY_SETTLE_MS = 500;
 const SIGN_IN_READY_TIMEOUT_MS = 15_000;
@@ -148,6 +157,10 @@ export async function navigateToHomeExchangeAuthLogin(page: HeadlessLoginPage): 
   }
 }
 
+function visiblePasswordFields(page: HeadlessLoginPage): HeadlessLoginLocator {
+  return page.locator(LOGIN_PASSWORD_FIELD_SELECTOR).filter({ visible: true });
+}
+
 async function waitForLoginEmailField(page: HeadlessLoginPage) {
   const emailField = page.locator(LOGIN_EMAIL_FIELD_SELECTOR).first();
   try {
@@ -162,6 +175,20 @@ async function waitForLoginEmailField(page: HeadlessLoginPage) {
   return emailField;
 }
 
+async function waitForLoginPasswordField(page: HeadlessLoginPage) {
+  const passwordField = visiblePasswordFields(page).first();
+  try {
+    await passwordField.waitFor({ state: 'visible', timeout: LOGIN_FORM_TIMEOUT_MS });
+  } catch {
+    const diagnostics = await formatHeadlessLoginPageDiagnostics(page);
+    throw new HeadlessLoginError(
+      `Headless login could not find the password field (current URL: ${page.url()}; ${diagnostics}). `
+        + 'Auth0 may still be on the email step, or a hidden decoy field replaced the real password input.',
+    );
+  }
+  return passwordField;
+}
+
 export async function submitHeadlessHomeExchangeLogin(
   page: HeadlessLoginPage,
   credentials: { email: string; password: string },
@@ -171,13 +198,12 @@ export async function submitHeadlessHomeExchangeLogin(
   const emailField = await waitForLoginEmailField(page);
   await emailField.fill(credentials.email);
 
-  const continueButton = page.locator('button[type="submit"][name="action"], button[type="submit"]').first();
-  if (await page.locator('input[name="password"], input[type="password"]').count() === 0) {
+  const continueButton = page.locator(LOGIN_SUBMIT_BUTTON_SELECTOR).first();
+  if (await visiblePasswordFields(page).count() === 0) {
     await continueButton.click();
   }
 
-  const passwordField = page.locator('input[name="password"], input[type="password"]').first();
-  await passwordField.waitFor({ state: 'visible', timeout: LOGIN_FORM_TIMEOUT_MS });
+  const passwordField = await waitForLoginPasswordField(page);
   await passwordField.fill(credentials.password);
   await continueButton.click();
 
