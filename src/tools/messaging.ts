@@ -1,3 +1,4 @@
+import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
 import { api, z, zodTool, type Tool, type ToolArgs } from './tool-common';
 
 const conversationIdArgs = z.object({ conversation_id: z.string().min(1) });
@@ -10,15 +11,31 @@ const listConversationsArgs = z.object({
 const startConversationArgs = z.object({ home_id: z.string().min(1), text: z.string().min(1) });
 
 export const messagingTools: Tool[] = [
-  zodTool('list_conversations', 'List your HomeExchange conversations.', listConversationsArgs),
+  zodTool(
+    'list_conversations',
+    'List your HomeExchange conversations.',
+    listConversationsArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
   zodTool(
     'get_conversation',
     'Get extended information about a conversation.',
     conversationIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
   zodTool('send_message', 'Send a message in an existing conversation.', sendMessageArgs),
-  zodTool('get_exchange_request', 'Get exchange request details for a conversation.', conversationIdArgs),
-  zodTool('get_messages', 'Get all messages of a conversation.', conversationIdArgs),
+  zodTool(
+    'get_exchange_request',
+    'Get exchange request details for a conversation.',
+    conversationIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
+  zodTool(
+    'get_messages',
+    'Get all messages of a conversation.',
+    conversationIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
   zodTool('pre_approve_exchange', 'Pre-approve an exchange request.', conversationIdArgs),
   zodTool('archive_conversation', 'Archive a conversation.', conversationIdArgs),
   zodTool('start_conversation', 'Start a new conversation with a member about their home.', startConversationArgs),

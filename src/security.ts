@@ -1,3 +1,5 @@
+export { isHomeExchangeOAuthTokenUrl } from './domain/homeexchange-auth';
+
 const API_HOSTNAMES = new Set([
   'api.homeexchange.com',
   'bff.homeexchange.com',

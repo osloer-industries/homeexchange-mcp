@@ -15,7 +15,7 @@ export { getUserId } from './user-id';
 export async function login({
   launchBrowser = launchInteractiveBrowser,
   log = console.log,
-  sessionPath = defaultSessionPath,
+  sessionPath = defaultSessionPath(),
   skipCloseOnSave = false,
   waitForSave,
 }: LoginOptions = {}): Promise<void> {

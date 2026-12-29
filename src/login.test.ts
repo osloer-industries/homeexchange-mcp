@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import type { LoginPage, LoginRequest } from './application/ports/browser';
 import { getUserId, login } from './login';
 import { createMockPlaywrightBrowser } from '../test-support/mock-playwright-browser';
 import { sessionPathIn, withTempDirectory } from '../test-support/session-directory';
@@ -14,10 +15,10 @@ describe('getUserId', () => {
 
 describe('login', () => {
   it('stores only trusted cookies after an authenticated HomeExchange request', async () => {
-    let requestListener: ((request: { headers: () => Record<string, string>; url: () => string }) => void) | undefined;
+    let requestListener: ((request: LoginRequest) => void) | undefined;
     let disconnected: (() => void) | undefined;
     const close = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-    const page = {
+    const page: LoginPage = {
       goto: vi.fn<(url: string) => Promise<void>>().mockImplementation(() => {
         requestListener?.({
           headers: () => ({ authorization: 'Bearer test-token' }),
@@ -25,7 +26,13 @@ describe('login', () => {
         });
         return Promise.resolve();
       }),
-      on: (_event: 'request', listener: typeof requestListener) => { requestListener = listener; },
+      on(event, listener) {
+        if (event !== 'request') return;
+        requestListener = listener;
+      },
+      onResponse() {
+        return undefined;
+      },
     };
     const context = {
       cookies: vi.fn<() => Promise<{ name: string; value: string; domain: string }[]>>().mockResolvedValue([
@@ -60,8 +67,8 @@ describe('login', () => {
   });
 
   it('safely saves when cookie refresh fails and the browser is already closed', async () => {
-    let requestListener: ((request: { headers: () => Record<string, string>; url: () => string }) => void) | undefined;
-    const page = {
+    let requestListener: ((request: LoginRequest) => void) | undefined;
+    const page: LoginPage = {
       goto: (): Promise<void> => {
         requestListener?.({
           headers: () => ({}),
@@ -69,7 +76,14 @@ describe('login', () => {
         });
         return Promise.resolve();
       },
-      on: (_event: 'request', listener: typeof requestListener): void => { requestListener = listener; },
+      on(event, listener): void {
+        if (event === 'request') {
+          requestListener = listener;
+        }
+      },
+      onResponse(): void {
+        return undefined;
+      },
     };
     const context = {
       cookies: (): Promise<never> => Promise.reject(new Error('browser closed')),

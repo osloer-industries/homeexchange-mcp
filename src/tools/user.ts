@@ -1,4 +1,5 @@
 import { isJsonRecord, readBoolean, readNumber } from './record-access';
+import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
 import { api, z, zodTool, type Tool, type ToolArgs } from './tool-common';
 
 const userIdArgs = z.object({ user_id: z.string().min(1) });
@@ -8,13 +9,25 @@ export const userTools: Tool[] = [
     'get_user_profile',
     "Get a member's public profile on HomeExchange, including response time when available.",
     userIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
-  zodTool('get_user_achievements', 'Get achievements for a HomeExchange member.', userIdArgs),
-  zodTool('get_user_ratings', 'Get ratings left for a HomeExchange member.', userIdArgs),
+  zodTool(
+    'get_user_achievements',
+    'Get achievements for a HomeExchange member.',
+    userIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
+  zodTool(
+    'get_user_ratings',
+    'Get ratings left for a HomeExchange member.',
+    userIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
+  ),
   zodTool(
     'get_user_response_time',
     "Get a member's typical response time and whether they are a new user.",
     userIdArgs,
+    READ_ONLY_TOOL_ANNOTATIONS,
   ),
 ];
 

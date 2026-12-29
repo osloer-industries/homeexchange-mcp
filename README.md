@@ -27,15 +27,16 @@ Once connected, ask your AI client things like:
 - *"Send a message to conversation 12345 asking about parking"*
 - *"What homes have I favourited?"*
 - *"Show the availability calendar for home 1950607"*
+- *"Any new homes matching my saved searches?"*
 
-**28 tools across four categories:**
+**33 tools across four categories** (parameters and annotations: [docs/TOOLS.md](docs/TOOLS.md)):
 
 | Category | Tools |
 |----------|-------|
-| 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` · `list_wishlists` · `get_saved_search_homes` · `list_they_love_my_home_folders` · `list_they_love_my_home_counts` · `list_homes_that_favorited_mine` |
+| 🔍 **Search & discovery** | `search_homes` · `get_home` · `get_home_calendar` · `get_recommendations` · `list_my_homes` · `list_favorites` · `add_favorite` · `remove_favorite` · `list_saved_searches` · `check_saved_search_alerts` |
+| 📋 **Account** | `list_my_exchanges` · `get_conversation_stats` · `search_conversations` · `get_home_calendars` · `list_wishlists` · `get_saved_search_homes` · `list_they_love_my_home_folders` · `list_they_love_my_home_counts` · `list_homes_that_favorited_mine` · `get_guestpoints_balance` · `get_dashboard_banner` |
 | 💬 **Messaging** | `list_conversations` · `get_conversation` · `get_messages` · `get_exchange_request` · `send_message` · `start_conversation` · `pre_approve_exchange` · `archive_conversation` |
 | 👤 **Users** | `get_user_profile` · `get_user_ratings` · `get_user_achievements` · `get_user_response_time` |
-| 🏠 **Account** | `get_guestpoints_balance` · `get_dashboard_banner` |
 
 ---
 
@@ -55,8 +56,8 @@ Once connected, ask your AI client things like:
   ┌────┴──────────────────────────────┐
   │                 │                 │
   search &       messaging          users          account
-  discovery      (8 tools)        (4 tools)      (2 tools)
-  (14 tools)         │                │              │
+  discovery      (8 tools)        (4 tools)      (11 tools)
+  (10 tools)         │                │              │
        │             └────────┬───────┘
        └────────────────┘
                  │
@@ -101,14 +102,28 @@ The attach flow leaves your browser running when it finishes.
 npm run login -- --storage-state /path/to/storage-state.json
 ```
 
-> Tokens expire after a few days. Re-run `npm run login` when tools start returning 401s. The MCP server reloads the session file when it changes (no connector restart).
+> When a login captures an Auth0 refresh token (`oauth` block in `session.json`), the API client renews expired bearer tokens automatically via `auth.homeexchange.com` before failing. The MCP server reloads `session.json` when it changes (no connector restart). If refresh is unavailable or fails, re-run `npm run login`.
+
+**Headless login from environment variables (unattended agents):**
+
+```bash
+export HOMEEXCHANGE_EMAIL='you@example.com'
+export HOMEEXCHANGE_PASSWORD='your-password'
+npm run login -- --headless
+```
+
+Credentials are read only from the environment for this command. They are never written to `session.json`, logged, or echoed in errors. Captcha, two-factor authentication, or invalid credentials stop headless login with a clear error — use interactive `npm run login` instead.
+
+When `HOMEEXCHANGE_EMAIL` and `HOMEEXCHANGE_PASSWORD` are set, the MCP API client may perform one headless re-login after OAuth refresh fails (once per outage, not in a loop).
 
 ### Configuration
 
 | Variable | Purpose |
 |----------|---------|
 | `HOMEEXCHANGE_SESSION_PATH` | Override session file location |
+| `HOMEEXCHANGE_EMAIL` / `HOMEEXCHANGE_PASSWORD` | Optional headless login (`npm run login -- --headless`) and automatic re-login when refresh fails |
 | (migration) | Upgrades copy `dist/adapters/session.json` to the XDG path automatically when present |
+| (session path) | When both XDG and legacy `dist/adapters/session.json` exist, the XDG file is used so stale adapter copies cannot shadow updates |
 | `HOMEEXCHANGE_TIMEOUT_MS` | Upstream HTTP timeout (default `15000`) |
 | `HOMEEXCHANGE_MIN_INTERVAL_MS` | Minimum gap between upstream requests (default `0`) |
 | `HOMEEXCHANGE_GEOCODING_TOKEN` | Personal geocoding token for `search_homes` with `location` |
@@ -146,7 +161,7 @@ npm run test:mcp -- --live
 ```
 
 The live check calls `list_my_homes`. Do not use it for testing changes that
-write data, and never commit `session.json` or `.env`.
+write data, and never commit `session.json`, `.env`, or `saved-search-alerts.json`.
 
 ---
 
@@ -318,6 +333,56 @@ Your saved search filters.
 |-----------|------|----------|---------|-------------|
 | `limit` | number | No | `100` | Number of results |
 
+#### `check_saved_search_alerts`
+Re-run saved searches and compare matching home ids with the local snapshot `saved-search-alerts.json` (gitignored). The first run stores the current ids as a baseline. Later runs report ids that were not in the previous snapshot, then replace the snapshot with the current ids.
+
+Each selected search is posted to `/search/homes` with the same body and headers as `search_homes`: `locationId`, `provider`, the first date range, and adult/child guest counts. The first 20 results are compared. Flexible dates, luxury filters, babies, and the raw query string are not sent. A saved search without a `locationId` is skipped and named in the result.
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `saved_search_id` | string | No | — | Saved search `externalId`. Omit to check every loaded saved search. |
+| `limit` | number | No | `100` | Number of saved searches to load |
+
+---
+
+### 📋 Account
+
+Read-only account tools return compact JSON by default (`verbose=true` returns the raw upstream payload). All four set MCP `readOnlyHint`.
+
+#### `list_my_exchanges`
+Your finalized exchanges on the My Exchanges page (upcoming, ongoing, or past).
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `filter` | string | No | `upcoming` | `upcoming` · `ongoing` · `past` |
+| `limit` | number | No | `20` | Page size (1–50) |
+| `offset` | number | No | `0` | Pagination offset |
+| `verbose` | boolean | No | `false` | Raw `GET /v1/exchanges/user/me` payload |
+
+#### `get_conversation_stats`
+Inbox triage counts (unread / unanswered / totals) without loading threads.
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `verbose` | boolean | No | `false` | Raw `GET /v1/conversations/stats/me` payload |
+
+#### `search_conversations`
+Keyword search across your conversations.
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| `query` | string | **Yes** | — | Search text (1–200 characters) |
+| `limit` | number | No | — | Cap normalized hits (1–50) |
+| `verbose` | boolean | No | `false` | Raw `POST /v1/conversations/search` payload |
+
+#### `get_home_calendars`
+Batch calendar fetch for multiple homes (max 20 IDs). Uses `GET /v1/homes/calendars` when available, otherwise per-home calendar calls.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `home_ids` | string[] | **Yes** | Numeric home IDs (`"12345"`) |
+| `verbose` | boolean | No | Raw per-home payloads |
+
 ---
 
 ### 💬 Messaging
@@ -432,9 +497,12 @@ src/
   api.ts            authenticated HTTP client
   mcp.ts            MCP stdio server
   tools/
-    search.ts       9 search & discovery tools
+    search.ts       10 search & discovery tools
+    account.ts      account read tools + normalizers
     messaging.ts    8 messaging tools
     user.ts         3 user tools
+docs/
+  TOOLS.md          tool manifest (names, hosts, annotations)
 ```
 
 ---

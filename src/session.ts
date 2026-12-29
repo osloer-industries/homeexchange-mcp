@@ -14,8 +14,15 @@ const sessionCookieSchema = z.object({
   value: z.string(),
 });
 
+const sessionOAuthSchema = z.object({
+  accessTokenExpiresAt: z.number().int().positive().optional(),
+  clientId: z.string().min(1),
+  refreshToken: z.string().min(1),
+});
+
 export const sessionSchema = z.object({
   cookies: z.array(sessionCookieSchema),
+  oauth: sessionOAuthSchema.optional(),
   token: z.string().nullable(),
   userId: z.string().nullable(),
 });
@@ -92,13 +99,13 @@ export function resolveSessionPath(): string {
   if (fs.existsSync(legacy)) {
     return legacy;
   }
-  const adaptersLegacy = legacyDistAdaptersSessionPath();
-  if (fs.existsSync(adaptersLegacy)) {
-    return adaptersLegacy;
-  }
   const xdg = defaultXdgSessionPath();
   if (fs.existsSync(xdg)) {
     return xdg;
+  }
+  const adaptersLegacy = legacyDistAdaptersSessionPath();
+  if (fs.existsSync(adaptersLegacy)) {
+    return adaptersLegacy;
   }
   return xdg;
 }

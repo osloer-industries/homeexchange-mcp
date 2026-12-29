@@ -17,7 +17,7 @@ describe('interactive-session', () => {
     }));
 
     const mod = await import('./interactive-session');
-    expect(mod.defaultSessionPath).toBe('/mock/session.json');
+    expect(mod.defaultSessionPath()).toBe('/mock/session.json');
     expect(calls).toEqual(['env', 'session']);
     vi.doUnmock('../../env');
     vi.doUnmock('../../session');

@@ -74,7 +74,10 @@ export function createServer(): McpServer {
   for (const tool of allTools) {
     server.registerTool(
       tool.name,
-      { description: tool.description ?? tool.name },
+      {
+        description: tool.description ?? tool.name,
+        ...(tool.annotations ? { annotations: tool.annotations } : {}),
+      },
       toolHandler(tool.name),
     );
   }

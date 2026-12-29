@@ -4,6 +4,8 @@ dist/
 coverage/
 session.json
 session.record.json
+saved-search-alerts.json
+saved-search-alerts.json.*.tmp
 *.har
 api-map.json
 .worktrees/

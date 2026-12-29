@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isHomeExchangeApiUrl, isHomeExchangeHostname, userIdFromPathname } from './security';
+import {
+  isHomeExchangeApiUrl,
+  isHomeExchangeHostname,
+  isHomeExchangeOAuthTokenUrl,
+  userIdFromPathname,
+} from './security';
 
 describe('isHomeExchangeHostname', () => {
   it.each([
@@ -27,6 +32,16 @@ describe('userIdFromPathname', () => {
     ['/v1/homes/99', null],
   ])('extracts user id from %s', (pathname, expected) => {
     expect(userIdFromPathname(pathname)).toBe(expected);
+  });
+});
+
+describe('isHomeExchangeOAuthTokenUrl', () => {
+  it('accepts only the HomeExchange Auth0 token endpoint', () => {
+    expect(isHomeExchangeOAuthTokenUrl(new URL('https://auth.homeexchange.com/oauth/token'))).toBe(true);
+    expect(isHomeExchangeOAuthTokenUrl(new URL('https://auth.homeexchange.com/oauth/device/code'))).toBe(
+      false,
+    );
+    expect(isHomeExchangeOAuthTokenUrl(new URL('https://evil.homeexchange.com/oauth/token'))).toBe(false);
   });
 });
 

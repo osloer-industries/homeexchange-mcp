@@ -5,9 +5,10 @@ const SAMPLE_CDP = 'http://127.0.0.1:9222';
 const SAMPLE_STATE = 'state.json';
 
 describe('parseLoginArgv', () => {
-  it('parses CDP and storage-state flags', () => {
+  it('parses CDP, storage-state, and --headless flags', () => {
     expect(parseLoginArgv(['--cdp-url', SAMPLE_CDP])).toEqual({ cdpUrl: SAMPLE_CDP });
     expect(parseLoginArgv(['--storage-state', SAMPLE_STATE])).toEqual({ storageStatePath: SAMPLE_STATE });
+    expect(parseLoginArgv(['--headless'])).toEqual({ headless: true });
   });
 });
 

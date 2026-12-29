@@ -8,7 +8,8 @@ import {
 import { isHomeExchangeApiUrl } from '../../security';
 import { getUserId } from './user-id';
 import { defaultRecordSessionPath } from '../../session';
-import { interactiveContextInit, launchInteractiveBrowser } from './interactive-session';
+import { chromium, type Browser as PlaywrightBrowser } from 'playwright';
+import { interactiveContextInit } from './interactive-session';
 import { claimExclusiveSave, closeBrowserWhenConnected, writeSessionJson } from './session-json';
 const credentialHeaders = ['authorization', 'x-auth-token', 'x-access-token', 'x-api-key'];
 
@@ -46,9 +47,27 @@ export function getResponseSummary(response: RecordingResponse): string | null {
   return `${response.status()} ${url.pathname}`;
 }
 
+async function launchRecordingBrowser(): Promise<Browser<RecordingPage>> {
+  const browser: PlaywrightBrowser = await chromium.launch({ headless: false });
+  return {
+    close: () => browser.close(),
+    isConnected: () => browser.isConnected(),
+    newContext: async (options) => {
+      const context = await browser.newContext(options);
+      return {
+        cookies: () => context.cookies(),
+        newPage: async () => context.newPage(),
+      };
+    },
+    on: (event, listener) => {
+      browser.on(event, listener);
+    },
+  };
+}
+
 export async function record({
   createPage = createRecorderPage,
-  launchBrowser = launchInteractiveBrowser,
+  launchBrowser = launchRecordingBrowser,
   log = console.log,
   sessionPath = defaultRecordSessionPath(),
   waitForCompletion,
