@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { handleListFavorites, listFavoritesArgsSchema } from './favorites';
 import { listMyHomesArgsSchema, normalizeMyHomesResponse } from './my-homes';
 import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
-import { api, z, zodTool, type Tool } from './tool-common';
+import { api, z, zodTool, type ZodRegisteredTool } from './tool-common';
 
 const searchArgsSchema = z.object({
   adults: z.number().optional(),
@@ -32,7 +32,7 @@ const SEARCH_HEADERS: Record<string, string> = {
   'X-LEGACY-RESPONSE': 'true',
 };
 
-export const searchTools: Tool[] = [
+export const searchTools: ZodRegisteredTool[] = [
   zodTool(
     'search_homes',
     'Search HomeExchange homes by location, dates, guests, and exchange type.',

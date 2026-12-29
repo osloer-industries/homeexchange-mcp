@@ -30,7 +30,7 @@ import {
   type JsonRecord,
 } from './record-access';
 import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
-import { api, z, zodTool, type Tool, type ToolArgs } from './tool-common';
+import { api, z, zodTool, type ToolArgs, type ZodRegisteredTool } from './tool-common';
 
 const verboseArgsSchema = z.object({ verbose: z.boolean().optional() });
 
@@ -47,7 +47,7 @@ const savedSearchHomesArgs = paginationVerboseArgsSchema.extend({
   search_id: z.string().min(1),
 });
 
-export const accountTools: Tool[] = [
+export const accountTools: ZodRegisteredTool[] = [
   zodTool(
     'list_my_exchanges',
     'List your finalized HomeExchange exchanges (upcoming, ongoing, or past) in a compact agent-friendly shape (set verbose=true for the raw API payload).',
