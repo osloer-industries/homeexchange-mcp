@@ -1,6 +1,6 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { LoginPage, LoginRequest, LoginResponse } from '../../application/ports/browser';
-import type { HeadlessLoginPage } from './headless-login-steps';
+import type { HeadlessLoginFieldHandle, HeadlessLoginLocator, HeadlessLoginPage } from './headless-login-steps';
 
 type PlaywrightHeadlessLoginSource = Pick<
   Page,
@@ -36,16 +36,38 @@ export function adaptPlaywrightLoginPage(page: Page): LoginPage {
   };
 }
 
-export function adaptPlaywrightHeadlessLoginPage(page: PlaywrightHeadlessLoginSource): HeadlessLoginPage {
+type PlaywrightHeadlessLoginSourceWithDiagnostics = PlaywrightHeadlessLoginSource & {
+  title(): Promise<string>;
+  locator(selector: string): { innerText(): Promise<string> };
+};
+
+function adaptPlaywrightHeadlessLocator(locator: Locator): HeadlessLoginLocator {
+  const fieldHandle = (): HeadlessLoginFieldHandle => ({
+    waitFor: (options) => locator.first().waitFor(options),
+    fill: (value) => locator.first().fill(value),
+    click: () => locator.first().click(),
+  });
+  return {
+    first: fieldHandle,
+    count: () => locator.count(),
+    filter: (options) => adaptPlaywrightHeadlessLocator(locator.filter(options)),
+  };
+}
+
+export function adaptPlaywrightHeadlessLoginPage(
+  page: PlaywrightHeadlessLoginSourceWithDiagnostics,
+): HeadlessLoginPage {
   return {
     getByRole: (role, options) => page.getByRole(role, options),
-    locator: (selector) => page.locator(selector),
+    locator: (selector) => adaptPlaywrightHeadlessLocator(page.locator(selector)),
     waitForURL: (url, options) => page.waitForURL(url, options),
     waitForLoadState: (state) => page.waitForLoadState(state),
     getByText: (text) => page.getByText(text),
     url: () => page.url(),
-    goto: async (url, options) => {
-      await page.goto(url, options);
+    title: () => page.title(),
+    bodyTextSnippet: async (maxLength = 240) => {
+      const text = await page.locator('body').innerText();
+      return text.length <= maxLength ? text : text.slice(0, maxLength);
     },
   };
 }
