@@ -36,7 +36,14 @@ export function adaptPlaywrightLoginPage(page: Page): LoginPage {
   };
 }
 
-export function adaptPlaywrightHeadlessLoginPage(page: PlaywrightHeadlessLoginSource): HeadlessLoginPage {
+type PlaywrightHeadlessLoginSourceWithDiagnostics = PlaywrightHeadlessLoginSource & {
+  title(): Promise<string>;
+  locator(selector: string): { innerText(): Promise<string> };
+};
+
+export function adaptPlaywrightHeadlessLoginPage(
+  page: PlaywrightHeadlessLoginSourceWithDiagnostics,
+): HeadlessLoginPage {
   return {
     getByRole: (role, options) => page.getByRole(role, options),
     locator: (selector) => page.locator(selector),
@@ -44,8 +51,10 @@ export function adaptPlaywrightHeadlessLoginPage(page: PlaywrightHeadlessLoginSo
     waitForLoadState: (state) => page.waitForLoadState(state),
     getByText: (text) => page.getByText(text),
     url: () => page.url(),
-    goto: async (url, options) => {
-      await page.goto(url, options);
+    title: () => page.title(),
+    bodyTextSnippet: async (maxLength = 240) => {
+      const text = await page.locator('body').innerText();
+      return text.length <= maxLength ? text : text.slice(0, maxLength);
     },
   };
 }

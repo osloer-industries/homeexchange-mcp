@@ -14,7 +14,10 @@ export function createHeadlessPlaywrightPageStub(options?: {
 }): {
   on: () => undefined;
   goto: ReturnType<typeof vi.fn<(url: string) => Promise<void>>>;
-  getByRole: () => {
+  getByRole: (
+    role: 'button' | 'link',
+    roleOptions: { name: RegExp },
+  ) => {
     first: () => {
       isVisible: () => Promise<boolean>;
       click: ReturnType<typeof vi.fn<() => Promise<void>>>;
@@ -36,8 +39,12 @@ export function createHeadlessPlaywrightPageStub(options?: {
     };
   };
   url: () => string;
+  title: () => Promise<string>;
+  bodyTextSnippet: () => Promise<string>;
+  addInitScript: ReturnType<typeof vi.fn<() => Promise<void>>>;
 } {
   let currentUrl = 'https://www.homeexchange.com/';
+  const authLoginUrl = 'https://auth.homeexchange.com/u/login/identifier?state=stub-state';
   return {
     on: () => undefined,
     goto: vi.fn<(url: string) => Promise<void>>().mockImplementation((url) => {
@@ -47,10 +54,14 @@ export function createHeadlessPlaywrightPageStub(options?: {
       }
       return Promise.resolve();
     }),
-    getByRole: () => ({
+    getByRole: (role: 'button' | 'link', roleOptions: { name: RegExp }) => ({
       first: () => ({
-        isVisible: () => Promise.resolve(false),
-        click: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        isVisible: () => Promise.resolve(
+          (role === 'button' || role === 'link') && roleOptions.name.test('Sign in'),
+        ),
+        click: vi.fn<() => Promise<void>>().mockImplementation(async () => {
+          currentUrl = authLoginUrl;
+        }),
       }),
     }),
     locator: () => ({
@@ -69,5 +80,8 @@ export function createHeadlessPlaywrightPageStub(options?: {
       }),
     }),
     url: () => currentUrl,
+    title: () => Promise.resolve('HomeExchange stub'),
+    bodyTextSnippet: () => Promise.resolve('Sign in Sign up'),
+    addInitScript: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   };
 }

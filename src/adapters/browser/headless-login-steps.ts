@@ -24,7 +24,8 @@ export interface HeadlessLoginPage {
     first(): { isVisible(): Promise<boolean> };
   };
   url(): string;
-  goto?(url: string, options?: { timeout?: number }): Promise<void>;
+  title(): Promise<string>;
+  bodyTextSnippet(maxLength?: number): Promise<string>;
 }
 
 export class HeadlessLoginError extends Error {
@@ -34,14 +35,16 @@ export class HeadlessLoginError extends Error {
   }
 }
 
-export const HOMEEXCHANGE_AUTH_LOGIN_ENTRY_URL = 'https://auth.homeexchange.com/u/login';
-
 const COOKIE_CONSENT_BUTTON_NAME = /^ok$|accept|agree|decline|reject|continue/i;
 const SIGN_IN_CONTROL_NAME = /log\s*in|sign\s*in/i;
+const LOGIN_EMAIL_FIELD_SELECTOR =
+  'input#username, input[name="username"], input[name="email"], input[type="email"]';
 
 const COOKIE_OVERLAY_SETTLE_MS = 500;
-const SIGN_IN_NAVIGATION_TIMEOUT_MS = 15_000;
+const SIGN_IN_READY_TIMEOUT_MS = 15_000;
+const SIGN_IN_NAVIGATION_TIMEOUT_MS = 20_000;
 const LOGIN_FORM_TIMEOUT_MS = 20_000;
+const DIAGNOSTIC_SNIPPET_MAX_LENGTH = 240;
 
 export function isAuthHomeExchangeLoginUrl(url: URL): boolean {
   return url.hostname.toLowerCase() === 'auth.homeexchange.com';
@@ -59,6 +62,15 @@ export async function dismissCookieConsentModal(page: HeadlessLoginPage): Promis
   }
 }
 
+async function isSignInControlVisible(page: HeadlessLoginPage): Promise<boolean> {
+  const loginLink = page.getByRole('link', { name: SIGN_IN_CONTROL_NAME }).first();
+  if (await loginLink.isVisible().catch(() => false)) {
+    return true;
+  }
+  const loginButton = page.getByRole('button', { name: SIGN_IN_CONTROL_NAME }).first();
+  return loginButton.isVisible().catch(() => false);
+}
+
 async function clickVisibleSignInControl(page: HeadlessLoginPage): Promise<boolean> {
   const loginLink = page.getByRole('link', { name: SIGN_IN_CONTROL_NAME }).first();
   if (await loginLink.isVisible().catch(() => false)) {
@@ -73,6 +85,43 @@ async function clickVisibleSignInControl(page: HeadlessLoginPage): Promise<boole
   return false;
 }
 
+async function waitForSignInControl(
+  page: HeadlessLoginPage,
+  startedAt = Date.now(),
+): Promise<void> {
+  if (await isSignInControlVisible(page)) {
+    return;
+  }
+  if (Date.now() - startedAt >= SIGN_IN_READY_TIMEOUT_MS) {
+    return;
+  }
+  await delay(250);
+  return waitForSignInControl(page, startedAt);
+}
+
+export async function formatHeadlessLoginPageDiagnostics(page: HeadlessLoginPage): Promise<string> {
+  const title = (await page.title().catch(() => '')).trim() || '(no title)';
+  const snippet = normalizeDiagnosticSnippet(
+    await page.bodyTextSnippet(DIAGNOSTIC_SNIPPET_MAX_LENGTH).catch(() => ''),
+  );
+  return `page title: ${title}; visible text: ${snippet || '(empty)'}`;
+}
+
+function normalizeDiagnosticSnippet(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+async function throwHeadlessAuthNavigationError(
+  page: HeadlessLoginPage,
+  reason: string,
+): Promise<never> {
+  const diagnostics = await formatHeadlessLoginPageDiagnostics(page);
+  throw new HeadlessLoginError(
+    `${reason} (current URL: ${page.url()}; ${diagnostics}). `
+      + 'Use interactive `npm run login` if a bot check or consent overlay is blocking Sign in.',
+  );
+}
+
 export async function navigateToHomeExchangeAuthLogin(page: HeadlessLoginPage): Promise<void> {
   await dismissCookieConsentModal(page);
 
@@ -80,40 +129,34 @@ export async function navigateToHomeExchangeAuthLogin(page: HeadlessLoginPage): 
     return;
   }
 
+  await waitForSignInControl(page);
   const clickedSignIn = await clickVisibleSignInControl(page);
-  if (clickedSignIn) {
-    try {
-      await page.waitForURL(isAuthHomeExchangeLoginUrl, { timeout: SIGN_IN_NAVIGATION_TIMEOUT_MS });
-      return;
-    } catch {
-      // Fall back to the auth entry URL when the header control does not navigate.
-    }
-  }
-
-  if (!page.goto) {
-    throw new HeadlessLoginError(
-      `Headless login could not open HomeExchange auth (current URL: ${page.url()}).`,
+  if (!clickedSignIn) {
+    await throwHeadlessAuthNavigationError(
+      page,
+      'Headless login could not find a Sign in control on www.homeexchange.com',
     );
   }
 
-  await page.goto(HOMEEXCHANGE_AUTH_LOGIN_ENTRY_URL, { timeout: SIGN_IN_NAVIGATION_TIMEOUT_MS });
-
-  if (!isAuthHomeExchangeLoginUrl(new URL(page.url()))) {
-    throw new HeadlessLoginError(
-      `Headless login could not reach HomeExchange auth (current URL: ${page.url()}). `
-        + 'Dismiss cookie consent and ensure Sign in is available, or use interactive `npm run login`.',
+  try {
+    await page.waitForURL(isAuthHomeExchangeLoginUrl, { timeout: SIGN_IN_NAVIGATION_TIMEOUT_MS });
+  } catch {
+    await throwHeadlessAuthNavigationError(
+      page,
+      'Headless login could not reach HomeExchange auth after clicking Sign in',
     );
   }
 }
 
 async function waitForLoginEmailField(page: HeadlessLoginPage) {
-  const emailField = page.locator('input[name="username"], input[name="email"], input[type="email"]').first();
+  const emailField = page.locator(LOGIN_EMAIL_FIELD_SELECTOR).first();
   try {
     await emailField.waitFor({ state: 'visible', timeout: LOGIN_FORM_TIMEOUT_MS });
   } catch {
+    const diagnostics = await formatHeadlessLoginPageDiagnostics(page);
     throw new HeadlessLoginError(
-      `Headless login could not find the email field (current URL: ${page.url()}). `
-        + 'A cookie consent modal or network issue may be blocking the login form.',
+      `Headless login could not find the email field (current URL: ${page.url()}; ${diagnostics}). `
+        + 'A cookie consent modal, bot check, or Auth0 error page may be blocking the login form.',
     );
   }
   return emailField;
