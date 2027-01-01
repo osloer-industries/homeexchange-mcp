@@ -1,14 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('node:timers/promises', () => ({
+  setTimeout: () => Promise.resolve(),
+}));
+
 const SAMPLE_EMAIL = 'user@example.com';
 const AUTH_LOGIN_URL = 'https://auth.homeexchange.com/u/login';
+const AUTH_LOGIN_PAGE_TITLE = 'Log in | HomeExchange Web';
 const WWW_HOME_URL = 'https://www.homeexchange.com/';
+import { createHeadlessLoginLocatorStub } from '../../../test-support/headless-login-locator-stub';
 import {
   dismissCookieConsentModal,
+  formatHeadlessLoginPageDiagnostics,
   HeadlessLoginError,
-  HOMEEXCHANGE_AUTH_LOGIN_ENTRY_URL,
   type HeadlessLoginPage,
   isAuthHomeExchangeLoginUrl,
+  LOGIN_PASSWORD_FIELD_SELECTOR,
   navigateToHomeExchangeAuthLogin,
   submitHeadlessHomeExchangeLogin,
 } from './headless-login-steps';
@@ -27,13 +34,11 @@ function createPageStub(options: {
         click,
       }),
     }),
-    locator: () => ({
-      first: () => ({
-        waitFor: () => Promise.resolve(),
-        fill,
-        click,
-      }),
-      count: () => Promise.resolve(1),
+    locator: () => createHeadlessLoginLocatorStub({
+      count: 1,
+      visibleCount: 1,
+      fill,
+      click,
     }),
     waitForURL: () => Promise.resolve(),
     waitForLoadState: () => Promise.resolve(),
@@ -47,7 +52,8 @@ function createPageStub(options: {
       }),
     }),
     url: () => options.currentUrl ?? AUTH_LOGIN_URL,
-    goto: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    title: () => Promise.resolve(AUTH_LOGIN_PAGE_TITLE),
+    bodyTextSnippet: () => Promise.resolve('Log in Email address'),
   };
 }
 
@@ -55,13 +61,12 @@ type SignInClickMock = ReturnType<typeof vi.fn<() => Promise<void>>>;
 type WaitForUrlMock = ReturnType<
   typeof vi.fn<(url: string | RegExp | ((url: URL) => boolean), options?: { timeout?: number }) => Promise<void>>
 >;
-type GotoMock = ReturnType<typeof vi.fn<(url: string, options?: { timeout?: number }) => Promise<void>>>;
-
 function createRolePage(options: {
   roles: Record<string, { visible: boolean; click?: SignInClickMock }>;
   currentUrl?: string;
   waitForURL?: WaitForUrlMock;
-  goto?: GotoMock;
+  title?: string;
+  bodySnippet?: string;
 }): HeadlessLoginPage {
   const clickHandlers = new Map<string, SignInClickMock>();
   return {
@@ -82,14 +87,7 @@ function createRolePage(options: {
         };
       },
     }),
-    locator: () => ({
-      first: () => ({
-        waitFor: () => Promise.resolve(),
-        fill: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-        click: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-      }),
-      count: () => Promise.resolve(0),
-    }),
+    locator: () => createHeadlessLoginLocatorStub({ count: 0, visibleCount: 0 }),
     waitForURL: options.waitForURL
       ?? vi.fn<(url: string | RegExp | ((url: URL) => boolean), urlOptions?: { timeout?: number }) => Promise<void>>()
         .mockResolvedValue(undefined),
@@ -100,8 +98,8 @@ function createRolePage(options: {
       }),
     }),
     url: () => options.currentUrl ?? WWW_HOME_URL,
-    goto: options.goto
-      ?? vi.fn<(url: string, gotoOptions?: { timeout?: number }) => Promise<void>>().mockResolvedValue(undefined),
+    title: () => Promise.resolve(options.title ?? 'HomeExchange - World\'s #1 Home Swapping Platform'),
+    bodyTextSnippet: () => Promise.resolve(options.bodySnippet ?? 'Sign in Sign up for free'),
   };
 }
 
@@ -141,6 +139,8 @@ describe('dismissCookieConsentModal', () => {
         }),
       }),
       url: () => WWW_HOME_URL,
+      title: () => Promise.resolve('HomeExchange'),
+      bodyTextSnippet: () => Promise.resolve(''),
     };
 
     await dismissCookieConsentModal(page);
@@ -170,33 +170,12 @@ describe('navigateToHomeExchangeAuthLogin', () => {
     expect(waitForURL).toHaveBeenCalledOnce();
   });
 
-  it('navigates directly to auth when header sign-in controls do not appear', async () => {
-    const goto = vi
-      .fn<(url: string) => Promise<void>>()
-      .mockImplementation(() => {
-        pageCurrentUrl = AUTH_LOGIN_URL;
-        return Promise.resolve();
-      });
-    let pageCurrentUrl = WWW_HOME_URL;
-    const page: HeadlessLoginPage = {
-      ...createRolePage({
-        roles: {
-          'button:^ok$|accept|agree|decline|reject|continue': { visible: false },
-          'link:log\\s*in|sign\\s*in': { visible: false },
-          'button:log\\s*in|sign\\s*in': { visible: false },
-        },
-        waitForURL: vi.fn<() => Promise<void>>().mockRejectedValue(new Error('timeout')),
-        goto,
-      }),
-      url: () => pageCurrentUrl,
-    };
-
-    await navigateToHomeExchangeAuthLogin(page);
-
-    expect(goto).toHaveBeenCalledWith(HOMEEXCHANGE_AUTH_LOGIN_ENTRY_URL, { timeout: 15_000 });
-  });
-
-  it('fails fast when auth navigation is unavailable without a goto helper', async () => {
+  it('does not open bare auth when Sign in never appears', async () => {
+    let fakeNow = 0;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+      fakeNow += 500;
+      return fakeNow;
+    });
     const page = createRolePage({
       roles: {
         'button:^ok$|accept|agree|decline|reject|continue': { visible: false },
@@ -204,30 +183,50 @@ describe('navigateToHomeExchangeAuthLogin', () => {
         'button:log\\s*in|sign\\s*in': { visible: false },
       },
       currentUrl: WWW_HOME_URL,
-      waitForURL: vi.fn<() => Promise<void>>().mockRejectedValue(new Error('timeout')),
+      title: 'Let\'s confirm you are human',
+      bodySnippet: 'Complete the security check before continuing.',
     });
-    delete page.goto;
-
     const error: unknown = await navigateToHomeExchangeAuthLogin(page).catch((caught) => caught);
+    nowSpy.mockRestore();
+
     expect(error).toBeInstanceOf(HeadlessLoginError);
-    expect(String(error)).toContain(WWW_HOME_URL);
+    expect(String(error)).toContain('Sign in control');
+    expect(String(error)).toContain('confirm you are human');
+    expect(String(error)).not.toContain('auth.homeexchange.com/u/login');
   });
 
-  it('fails fast with the current URL when auth cannot be opened', async () => {
+  it('fails with diagnostics when Sign in does not reach auth', async () => {
+    const buttonClick = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     const page = createRolePage({
       roles: {
         'button:^ok$|accept|agree|decline|reject|continue': { visible: false },
         'link:log\\s*in|sign\\s*in': { visible: false },
-        'button:log\\s*in|sign\\s*in': { visible: false },
+        'button:log\\s*in|sign\\s*in': { visible: true, click: buttonClick },
       },
-      currentUrl: 'https://www.homeexchange.com/blocked',
+      currentUrl: WWW_HOME_URL,
       waitForURL: vi.fn<() => Promise<void>>().mockRejectedValue(new Error('timeout')),
-      goto: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      title: 'HomeExchange - World\'s #1 Home Swapping Platform',
+      bodySnippet: 'Sign in Sign up for free',
     });
 
     const error: unknown = await navigateToHomeExchangeAuthLogin(page).catch((caught) => caught);
     expect(error).toBeInstanceOf(HeadlessLoginError);
-    expect(String(error)).toContain('https://www.homeexchange.com/blocked');
+    expect(String(error)).toContain('after clicking Sign in');
+    expect(String(error)).toContain('page title');
+    expect(buttonClick).toHaveBeenCalledOnce();
+  });
+});
+
+describe('formatHeadlessLoginPageDiagnostics', () => {
+  it('combines title and visible text for error messages', async () => {
+    const page = createRolePage({
+      roles: {},
+      title: 'ERROR: The request could not be satisfied',
+      bodySnippet: '403 ERROR Request blocked.',
+    });
+    await expect(formatHeadlessLoginPageDiagnostics(page)).resolves.toBe(
+      'page title: ERROR: The request could not be satisfied; visible text: 403 ERROR Request blocked.',
+    );
   });
 });
 
@@ -270,14 +269,7 @@ describe('submitHeadlessHomeExchangeLogin', () => {
           },
         }),
       }),
-      locator: () => ({
-        first: () => ({
-          waitFor: () => Promise.resolve(),
-          fill,
-          click,
-        }),
-        count: () => Promise.resolve(0),
-      }),
+      locator: () => createHeadlessLoginLocatorStub({ count: 0, visibleCount: 0, fill, click }),
       waitForURL,
       waitForLoadState: () => Promise.resolve(),
       getByText: () => ({
@@ -286,7 +278,8 @@ describe('submitHeadlessHomeExchangeLogin', () => {
         }),
       }),
       url: () => currentUrl,
-      goto: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+      title: () => Promise.resolve(AUTH_LOGIN_PAGE_TITLE),
+      bodyTextSnippet: () => Promise.resolve('Log in'),
     };
 
     await submitHeadlessHomeExchangeLogin(page, { email: SAMPLE_EMAIL, password: 'secret' });
@@ -300,7 +293,7 @@ describe('submitHeadlessHomeExchangeLogin', () => {
     expect(fill).toHaveBeenCalledWith('secret');
   });
 
-  it('reports the current URL when the email field never appears', async () => {
+  it('reports page diagnostics when the email field never appears', async () => {
     const page: HeadlessLoginPage = {
       ...createRolePage({
         roles: {
@@ -308,15 +301,10 @@ describe('submitHeadlessHomeExchangeLogin', () => {
           'link:log\\s*in|sign\\s*in': { visible: true },
         },
         currentUrl: AUTH_LOGIN_URL,
+        title: 'ERROR: The request could not be satisfied',
+        bodySnippet: '403 ERROR Request blocked.',
       }),
-      locator: () => ({
-        first: () => ({
-          waitFor: () => Promise.reject(new Error('timeout')),
-          fill: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-          click: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
-        }),
-        count: () => Promise.resolve(0),
-      }),
+      locator: () => createHeadlessLoginLocatorStub({ waitForFails: true }),
     };
 
     const error: unknown = await submitHeadlessHomeExchangeLogin(
@@ -326,5 +314,78 @@ describe('submitHeadlessHomeExchangeLogin', () => {
     expect(error).toBeInstanceOf(HeadlessLoginError);
     expect(String(error)).toContain('email field');
     expect(String(error)).toContain('auth.homeexchange.com');
+    expect(String(error)).toContain('403 ERROR');
+    expect(String(error)).toContain('could not be satisfied');
+  });
+
+  it('clicks continue when Auth0 only exposes hidden password decoys on the email step', async () => {
+    let visiblePasswordReady = false;
+    const continueClick = vi.fn<() => Promise<void>>().mockImplementation(() => {
+      visiblePasswordReady = true;
+      return Promise.resolve();
+    });
+    const fill = vi.fn<(value: string) => Promise<void>>().mockResolvedValue(undefined);
+    const page: HeadlessLoginPage = {
+      ...createRolePage({
+        roles: {
+          'button:^ok$|accept|agree|decline|reject|continue': { visible: false },
+          'link:log\\s*in|sign\\s*in': { visible: true },
+        },
+        currentUrl: AUTH_LOGIN_URL,
+      }),
+      locator: (selector: string) => {
+        if (selector === LOGIN_PASSWORD_FIELD_SELECTOR) {
+          return createHeadlessLoginLocatorStub({
+            count: 1,
+            visibleCount: () => (visiblePasswordReady ? 1 : 0),
+            fill,
+          });
+        }
+        return createHeadlessLoginLocatorStub({
+          fill,
+          click: selector.includes('submit') ? continueClick : vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        });
+      },
+    };
+
+    await submitHeadlessHomeExchangeLogin(page, { email: SAMPLE_EMAIL, password: 'secret' });
+    expect(continueClick).toHaveBeenCalled();
+    expect(fill).toHaveBeenCalledWith('secret');
+  });
+
+  it('reports page diagnostics when only hidden password decoys remain', async () => {
+    const continueClick = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const page: HeadlessLoginPage = {
+      ...createRolePage({
+        roles: {
+          'button:^ok$|accept|agree|decline|reject|continue': { visible: false },
+          'link:log\\s*in|sign\\s*in': { visible: true },
+        },
+        currentUrl: AUTH_LOGIN_URL,
+        title: AUTH_LOGIN_PAGE_TITLE,
+        bodySnippet: 'Enter your password to continue',
+      }),
+      locator: (selector: string) => {
+        if (selector === LOGIN_PASSWORD_FIELD_SELECTOR) {
+          return createHeadlessLoginLocatorStub({
+            count: 1,
+            visibleCount: 0,
+            waitForFails: true,
+          });
+        }
+        return createHeadlessLoginLocatorStub({
+          click: continueClick,
+        });
+      },
+    };
+
+    const error: unknown = await submitHeadlessHomeExchangeLogin(
+      page,
+      { email: SAMPLE_EMAIL, password: 'secret' },
+    ).catch((caught) => caught);
+    expect(error).toBeInstanceOf(HeadlessLoginError);
+    expect(String(error)).toContain('password field');
+    expect(String(error)).toContain('Enter your password');
+    expect(continueClick).toHaveBeenCalled();
   });
 });

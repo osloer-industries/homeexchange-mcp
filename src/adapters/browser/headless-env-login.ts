@@ -1,6 +1,11 @@
 import { chromium } from 'playwright';
 import { readHeadlessLoginCredentials } from '../../env-credentials';
-import { adaptPlaywrightBrowser, defaultSessionPath, interactiveContextInit } from './interactive-session';
+import {
+  headlessChromiumLaunchOptions,
+  headlessContextInit,
+  installHeadlessStealthInitScript,
+} from './headless-browser';
+import { adaptPlaywrightBrowser, defaultSessionPath } from './interactive-session';
 import { adaptPlaywrightHeadlessLoginPage, adaptPlaywrightLoginPage } from './playwright-login-page';
 import { captureSessionFromPage } from './session-capture';
 import { HeadlessLoginError, submitHeadlessHomeExchangeLogin } from './headless-login-steps';
@@ -15,11 +20,12 @@ export async function loginFromEnvCredentials(sessionPath = defaultSessionPath()
     );
   }
 
-  const launched = await chromium.launch({ headless: true });
+  const launched = await chromium.launch(headlessChromiumLaunchOptions());
   const browser = adaptPlaywrightBrowser(launched);
   try {
-    const playwrightContext = await launched.newContext(interactiveContextInit());
+    const playwrightContext = await launched.newContext(headlessContextInit());
     const playwrightPage = await playwrightContext.newPage();
+    await installHeadlessStealthInitScript(playwrightPage);
     const cookieContext = { cookies: () => playwrightContext.cookies() };
     const loginPage = adaptPlaywrightLoginPage(playwrightPage);
     await captureSessionFromPage(browser, cookieContext, loginPage, {
