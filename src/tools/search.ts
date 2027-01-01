@@ -2,30 +2,35 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { handleListFavorites, listFavoritesArgsSchema } from './favorites';
 import { listMyHomesArgsSchema, normalizeMyHomesResponse } from './my-homes';
+import {
+  buildSearchQuery,
+  normalizeSearchHomesResponse,
+  searchHomesArgsSchema,
+  searchHomesRequestHeaders,
+  type SearchHomesArgs,
+} from './search-homes';
 import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
 import { api, z, zodTool, type ZodRegisteredTool } from './tool-common';
 
-const searchArgsSchema = z.object({
-  adults: z.number().optional(),
-  children: z.number().optional(),
-  guests: z.number().optional(),
-  checkin: z.string().optional(),
-  checkout: z.string().optional(),
-  exchange_type: z.enum(['GuestPoints', 'simultaneous', 'non_simultaneous']).optional(),
-  home_id: z.string().optional(),
-  home_type: z.enum(['house', 'apartment', 'other']).optional(),
-  limit: z.number().optional(),
-  location: z.string().optional(),
-  offset: z.number().optional(),
-});
 const homeIdArgs = z.object({ home_id: z.string().min(1) });
 const limitArgs = z.object({ limit: z.number().optional() });
 const savedSearchAlertArgsSchema = z.object({
   saved_search_id: z.string().optional(),
   limit: z.number().optional(),
 });
-type Args = z.infer<typeof searchArgsSchema>;
 type SavedSearchAlertArgs = z.infer<typeof savedSearchAlertArgsSchema>;
+type SavedSearchReplayArgs = Pick<
+  SearchHomesArgs,
+  | 'adults'
+  | 'checkin'
+  | 'checkout'
+  | 'children'
+  | 'exchange_type'
+  | 'guests'
+  | 'home_type'
+  | 'limit'
+  | 'offset'
+>;
 
 const SEARCH_HEADERS: Record<string, string> = {
   'X-SEARCH-API-VERSION': 'v2',
@@ -35,8 +40,8 @@ const SEARCH_HEADERS: Record<string, string> = {
 export const searchTools: ZodRegisteredTool[] = [
   zodTool(
     'search_homes',
-    'Search HomeExchange homes by location, dates, guests, and exchange type.',
-    searchArgsSchema,
+    'Search HomeExchange homes by location, dates, guests, exchange type, and the site\'s extended filters. Returns compact listings by default (verbose=true for raw BFF JSON).',
+    searchHomesArgsSchema,
     READ_ONLY_TOOL_ANNOTATIONS,
   ),
   zodTool(
@@ -228,7 +233,7 @@ function filterToLocation(response: SearchResponse, location: GeocodedLocation):
   return response.results ? { ...response, results: filtered } : { ...response, homes: filtered };
 }
 
-function searchBody(args: Args, location?: SearchLocationRef): Record<string, unknown> {
+function searchBody(args: SavedSearchReplayArgs, location?: SearchLocationRef): Record<string, unknown> {
   const query: Record<string, unknown> = {
     guests: {
       adults: args.adults ?? args.guests ?? 2,
@@ -247,36 +252,46 @@ function searchBody(args: Args, location?: SearchLocationRef): Record<string, un
   return { search_query: query };
 }
 
-function numericParameter(args: Args, name: 'limit' | 'offset', fallback: number): number {
+function numericParameter(args: SearchHomesArgs, name: 'limit' | 'offset', fallback: number): number {
   return args[name] ?? fallback;
 }
 
-async function searchHomes(args: Args): Promise<SearchResponse> {
+function readOptionalLimit(args: Record<string, unknown>, fallback: number): number {
+  const limit = args['limit'];
+  return typeof limit === 'number' && Number.isFinite(limit) ? limit : fallback;
+}
+
+async function searchHomes(args: SearchHomesArgs): Promise<unknown> {
+  const { verbose = false } = args;
   const limit = Math.min(Math.max(numericParameter(args, 'limit', 20), 1), 200);
   const offset = Math.max(numericParameter(args, 'offset', 0), 0);
   const locationName = args.location;
   const location = locationName ? await geocodeLocation(locationName) : undefined;
-  const response = await api.bffPost('/search/homes', searchBody(args, location), {
-    limit: String(limit), offset: String(offset),
-  }, SEARCH_HEADERS);
+  const response = await api.bffPost(
+    '/search/homes',
+    buildSearchQuery(args, location),
+    { limit: String(limit), offset: String(offset) },
+    searchHomesRequestHeaders(args),
+  );
   const parsedResponse = searchResponseSchema.parse(response);
-  return location ? filterToLocation(parsedResponse, location) : parsedResponse;
+  const filtered = location ? filterToLocation(parsedResponse, location) : parsedResponse;
+  return normalizeSearchHomesResponse(filtered, verbose);
 }
 
-function parseHomeId(args: Args): string {
+function parseHomeId(args: Record<string, unknown>): string {
   return homeIdArgs.parse(args).home_id;
 }
 
-function guestArgsFromSavedSearch(search: SavedSearch): Args {
+function guestArgsFromSavedSearch(search: SavedSearch): SavedSearchReplayArgs {
   const guests = search.searchCriteria?.guestCriteria?.guests;
-  const args: Args = {
+  const args: SavedSearchReplayArgs = {
     children: typeof guests?.children === 'number' ? guests.children : 0,
   };
   if (typeof guests?.adults === 'number') args.adults = guests.adults;
   return args;
 }
 
-function withFirstDateRange(args: Args, search: SavedSearch): Args {
+function withFirstDateRange(args: SavedSearchReplayArgs, search: SavedSearch): SavedSearchReplayArgs {
   const range = search.searchCriteria?.calendar?.dateRanges?.[0];
   const from = textValue(range?.from);
   const to = textValue(range?.to);
@@ -468,10 +483,10 @@ async function checkSavedSearchAlerts(
 }
 
 const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
-  search_homes: searchHomes,
+  search_homes: (args) => searchHomes(searchHomesArgsSchema.parse(args)),
   get_home: (args) => api.bff(`/homes/${parseHomeId(args)}`),
   get_home_calendar: (args) => api.get(`/v1/homes/${parseHomeId(args)}/calendar`),
-  get_recommendations: (args) => api.bffPost('/search/recommendation', {}, { limit: String(numericParameter(args, 'limit', 8)) }),
+  get_recommendations: (args) => api.bffPost('/search/recommendation', {}, { limit: String(readOptionalLimit(args, 8)) }),
   list_my_homes: async (args) => {
     const { verbose = false } = listMyHomesArgsSchema.parse(args);
     const payload = await api.bff('/v1/homes/me');
@@ -480,10 +495,13 @@ const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknow
   list_favorites: (args) => handleListFavorites(args),
   add_favorite: (args) => api.bffPost('/favorites', { home_id: Number(parseHomeId(args)) }),
   remove_favorite: (args) => api.bffDel(`/favorites/${parseHomeId(args)}`),
-  list_saved_searches: (args) => api.bff('/search/saved-searches', { limit: String(numericParameter(args, 'limit', 100)) }),
+  list_saved_searches: (args) => api.bff('/search/saved-searches', { limit: String(readOptionalLimit(args, 100)) }),
 };
 
-export async function handleSearch(name: string, args: Args | Record<string, unknown> = {}): Promise<unknown> {
+export async function handleSearch(
+  name: string,
+  args: SearchHomesArgs | Record<string, unknown> = {},
+): Promise<unknown> {
   if (name === 'check_saved_search_alerts') {
     return checkSavedSearchAlerts(savedSearchAlertArgsSchema.parse(args));
   }
@@ -492,8 +510,11 @@ export async function handleSearch(name: string, args: Args | Record<string, unk
   if (name === 'list_my_homes') {
     return handler(listMyHomesArgsSchema.parse(args));
   }
+  if (name === 'search_homes') {
+    return handler(searchHomesArgsSchema.parse(args));
+  }
   if (name === 'list_favorites') {
     return handler(args);
   }
-  return handler(searchArgsSchema.parse(args));
+  return handler(args);
 }
