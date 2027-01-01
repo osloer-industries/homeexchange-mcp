@@ -41,6 +41,13 @@ jobs:
     permissions:
       contents: read
 
+  adr-lint:
+    needs: ci-paths-scope
+    if: needs.ci-paths-scope.outputs.run-full-ci == 'true'
+    uses: osloer-industries/.github/.github/workflows/adr-lint.yml@8de73f9834efac4e561642408f0e06648636dda1 # v0.1.20
+    permissions:
+      contents: read
+
   quality:
     needs: ci-paths-scope
     if: needs.ci-paths-scope.outputs.run-full-ci == 'true'
@@ -73,7 +80,8 @@ jobs:
       needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
       (
         github.event_name != 'pull_request' ||
-        needs.ci-paths-scope.outputs.product-code-changed == 'true'
+        needs.ci-paths-scope.outputs.product-code-changed == 'true' ||
+        needs.ci-paths-scope.outputs.workflows-changed == 'false'
       )
     uses: osloer-industries/.github/.github/workflows/sonarqube-cloud-node.yml@f35fbfddfbfb2fd4e8e7ec8ccd915c7f166e237a # v0.1.19
     with:
@@ -86,7 +94,10 @@ jobs:
     if: |
       github.event_name == 'pull_request' &&
       needs.ci-paths-scope.outputs.run-full-ci == 'true' &&
-      needs.ci-paths-scope.outputs.product-code-changed == 'true'
+      (
+        needs.ci-paths-scope.outputs.product-code-changed == 'true' ||
+        needs.ci-paths-scope.outputs.workflows-changed == 'false'
+      )
     needs:
       - ci-paths-scope
       - sonar-analyze
@@ -119,6 +130,7 @@ jobs:
       - ci-paths-scope
       - workflow-security
       - agent-files-guard
+      - adr-lint
       - quality
       - codeql
       - sonar-analyze
