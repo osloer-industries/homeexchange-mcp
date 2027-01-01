@@ -1,5 +1,5 @@
 import { READ_ONLY_TOOL_ANNOTATIONS } from './tool-annotations';
-import { api, z, zodTool, type Tool, type ToolArgs } from './tool-common';
+import { api, z, zodTool, type ToolArgs, type ZodRegisteredTool } from './tool-common';
 
 const conversationIdArgs = z.object({ conversation_id: z.string().min(1) });
 const sendMessageArgs = conversationIdArgs.extend({ text: z.string().min(1) });
@@ -10,7 +10,7 @@ const listConversationsArgs = z.object({
 });
 const startConversationArgs = z.object({ home_id: z.string().min(1), text: z.string().min(1) });
 
-export const messagingTools: Tool[] = [
+export const messagingTools: ZodRegisteredTool[] = [
   zodTool(
     'list_conversations',
     'List your HomeExchange conversations.',
