@@ -19,10 +19,13 @@ Grant **job-level** `actions: read` on the workflow-security calling job (not at
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`ci-paths-scope` job) | `ci-paths-scope.yml` | Docs-only skip and `workflows-changed`, `product-code-changed`, `run-codeql` outputs; gates heavy jobs. |
 | same (`workflow-security` job) | `workflow-security.yml` | actionlint + zizmor when `workflows-changed` is true; **job**-level `actions: read`. |
 | same (`agent-files-guard` job) | `agent-files-guard.yml` | Enforces `AGENTS.md`-only agent instruction policy. |
+| same (`agents-md-lint` job) | `agents-md-lint.yml` | Verifies the org workflow block in `AGENTS.md` matches `agents-org-workflow-block.md` at the pinned reusables release. |
+| same (`adr-lint` job) | `adr-lint.yml` | ADR frontmatter and sections under `docs/adr/` (no-op notice when no numbered ADRs exist). |
+| same (`pr-why-section` job) | `pr-why-section.yml` | Pull requests only: non-empty `## Why` in the PR description (Dependabot / Release Please exempt). |
 | same (`quality` job) | `node-npm-quality.yml` | `check`; `fetch-depth: 0`; `pr-pre-check-script: scripts/check-guardrail-changes.ts`; nested `packages/eslint-sonarjs`. |
 | same (`codeql` job) | `codeql-javascript-typescript.yml` | On PRs when `run-codeql` is true; always on `push` / `schedule` / `merge_group` when full CI runs. Public repo: default Code Scanning upload. Weekly schedule on `CI`. |
-| same (`sonar-analyze` job) | `sonarqube-cloud-node.yml` | Skipped on `merge_group` and when `product-code-changed` is false on PRs; `coverage-npm-script: coverage:sonar`. |
-| same (`sonar-zero-open-issues` job) | `sonarcloud-zero-issues.yml` | Pull requests only when `product-code-changed` is true; `ce-task-id` from `sonar-analyze`. |
+| same (`sonar-analyze` job) | `sonarqube-cloud-node.yml` | Skipped on `merge_group`; on PRs when `product-code-changed` is false **and** `workflows-changed` is true; `coverage-npm-script: coverage:sonar`. |
+| same (`sonar-zero-open-issues` job) | `sonarcloud-zero-issues.yml` | Pull requests when `product-code-changed` is true or `workflows-changed` is false; `ce-task-id` from `sonar-analyze`. |
 | same (`ci-passed` job) | `ci-passed.yml` | Aggregate required check **`ci-passed / ci-passed`**. |
 | same (`consuming-org-reusables-doc` job) | *(in-repo)* | `node scripts/check-consuming-org-reusables-doc.ts`. |
 | [`.github/workflows/dependency-review.yml`](../.github/workflows/dependency-review.yml) | `dependency-review.yml` | Job-level `security-events: write`. |
