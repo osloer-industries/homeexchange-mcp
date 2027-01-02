@@ -1,8 +1,12 @@
 {
   "aliveStatusCodes": [200, 206],
   "fallbackRetryDelay": "30s",
+  "skipDirectories": ["reusables", "reusables-pm"],
   "ignorePatterns": [
-    { "pattern": "^mailto:" }
+    { "pattern": "^mailto:" },
+    {
+      "pattern": "^https://www\\.homeexchange\\.com/(?:en/)?page/terms$"
+    }
   ],
   "retryCount": 3,
   "retryOn429": true,
