@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   auto-merge:
-    uses: osloer-industries/.github/.github/workflows/auto-merge.yml@f4d870dcabf78087b2b52ddbf545de69fc15a8f5 # v0.1.21
+    uses: osloer-industries/.github/.github/workflows/auto-merge.yml@2756054e5fb25a5f8a0e5beae0c6602002b5b5be # v0.1.22
     secrets:
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
     with:
