@@ -74,7 +74,7 @@ and shift-left rules such as `no-await-in-loop` and `@typescript-eslint/require-
 The suppression baseline (`scripts/suppression-baseline.json`) may only shrink;
 run `npm run lint:suppressions` after cleanup.
 
-Gate canaries in `scripts/gate-self.test.ts` assert Oxlint and SonarJS reject each
+Gate canaries in `scripts/gate-self.test.mts` assert Oxlint and SonarJS reject each
 escape hatch. Org spec: [typescript-node-template#121](https://github.com/osloer-industries/typescript-node-template/issues/121).
 
 <!-- org-agent-workflow:start v0.1.8 -->
