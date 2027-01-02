@@ -2,6 +2,13 @@
 
 All notable changes to homeexchange-mcp are documented here.
 
+## [0.3.1](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.3.0...v0.3.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** clear domutils, css-what, and katex Dependabot alerts ([#203](https://github.com/osloer-industries/homeexchange-mcp/issues/203)) ([c75307a](https://github.com/osloer-industries/homeexchange-mcp/commit/c75307a56a0445a31362d264723d7508a6e1a6fe))
+
 ## [0.3.0](https://github.com/osloer-industries/homeexchange-mcp/compare/v0.2.4...v0.3.0) (2026-12-29)
 
 
